@@ -1,32 +1,48 @@
-// Pasaporte de Boda — Nati & Leo — Podio en vivo (proyección, solo lectura)
+// Pasaporte de Boda — Nati & Leo — Podio en vivo (pantalla de proyección).
+// Esta capa solo se ocupa de: login, carga de datos, tiempo real, conexión y
+// controles. Toda la lógica de estados vive en podio-state.js y toda la
+// animación en podio-stage.js (ver podio-engine.js).
 
 import { supabase } from "./supabase-client.js";
+import { createPodio } from "./podio-engine.js";
+import { bindPresentationControls } from "./podio-controls.js";
 
 const ADMIN_EMAIL = "narroyac@gmail.com";
+const PAGE = 1000; // límite de filas por consulta de Supabase
+const POLL_MS = 15000;
+const PROJECTION_KEY = "podio_projection";
 
+const $ = (id) => document.getElementById(id);
 const els = {
-  loginScreen: document.getElementById("login-screen"),
-  loginForm: document.getElementById("login-form"),
-  loginPassword: document.getElementById("login-password"),
-  loginError: document.getElementById("login-error"),
-  shell: document.getElementById("podio-shell"),
-  timerLabel: document.getElementById("podio-timer-label"),
-  timerDisplay: document.getElementById("podio-timer"),
-  podium: document.getElementById("podio-podium"),
-  ranking: document.getElementById("podio-ranking"),
+  loginScreen: $("login-screen"),
+  loginForm: $("login-form"),
+  loginPassword: $("login-password"),
+  loginError: $("login-error"),
+  screen: $("podio-screen"),
 };
 
-let db = { guests: [], submissions: [], totalChallenges: 11, appConfig: null };
-let timerInterval = null;
+let engine = null;
+let controls = null;
+let db = { guests: [], submissions: [], totalChallenges: 0, config: null };
+let loaded = false;
+let connection = "connecting"; // connecting | ok | offline
 
-function escapeHtml(s) {
-  const d = document.createElement("div");
-  d.textContent = s ?? "";
-  return d.innerHTML;
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+let toastTimer = 0;
+function toast(message, isError = false) {
+  const el = $("toast");
+  el.textContent = message;
+  el.classList.toggle("error", isError);
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
 // ---------------------------------------------------------------------------
-// Auth
+// Auth (misma cuenta compartida del panel admin)
 // ---------------------------------------------------------------------------
 
 els.loginForm.addEventListener("submit", async (e) => {
@@ -44,221 +60,142 @@ els.loginForm.addEventListener("submit", async (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Data
+// Datos
 // ---------------------------------------------------------------------------
 
-async function loadAll() {
-  const [{ data: guests }, { data: submissions }, { data: challenges }, { data: config }] = await Promise.all([
-    supabase.from("guests").select("id, first_name, invitation_label, table_number, completed_at"),
-    supabase.from("submissions").select("guest_id, created_at"),
-    supabase.from("challenges").select("id"),
+async function fetchRows(table, columns) {
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
+
+async function fetchAll() {
+  const [guests, submissions, challenges, cfg] = await Promise.all([
+    fetchRows("guests", "id, first_name, invitation_label, table_number, completed_at"),
+    fetchRows("submissions", "guest_id, created_at"),
+    fetchRows("challenges", "id"),
     supabase.from("app_config").select("*").single(),
   ]);
-  db.guests = guests || [];
-  db.submissions = submissions || [];
-  db.totalChallenges = (challenges || []).length || 11;
-  db.appConfig = config;
+  if (cfg.error) throw cfg.error;
+  return { guests, submissions, totalChallenges: challenges.length, config: cfg.data };
 }
 
-// ---------------------------------------------------------------------------
-// Cronómetro (misma lógica de pausa/extensión que el panel admin)
-// ---------------------------------------------------------------------------
-
-function computeDeadline() {
-  const c = db.appConfig;
-  if (!c?.challenge_started_at) return null;
-  const start = new Date(c.challenge_started_at).getTime();
-  const durationMs = (c.challenge_duration_minutes || 0) * 60000;
-  const extraMs = (c.challenge_extra_seconds || 0) * 1000;
-  return start + durationMs + extraMs;
-}
-
-function isTimeUp() {
-  const deadline = computeDeadline();
-  if (deadline === null) return false;
-  const now = db.appConfig.challenge_paused_at ? new Date(db.appConfig.challenge_paused_at).getTime() : Date.now();
-  return now >= deadline;
-}
-
-function renderTimer() {
-  const c = db.appConfig;
-  if (timerInterval) clearInterval(timerInterval);
-  els.timerLabel.classList.remove("paused", "finished");
-
-  if (!c?.challenge_started_at) {
-    els.timerLabel.textContent = "Sin iniciar";
-    els.timerDisplay.textContent = "--:--:--";
+// Se unifican las cargas: si llegan varios cambios seguidos, se hace UNA
+// recarga más al terminar la actual (nunca se acumulan peticiones).
+let inflight = false;
+let dirty = false;
+async function refresh() {
+  if (inflight) {
+    dirty = true;
     return;
   }
-  if (c.challenge_paused_at) {
-    els.timerLabel.textContent = "Pausado";
-    els.timerLabel.classList.add("paused");
-  } else {
-    els.timerLabel.textContent = "Reto en curso";
+  inflight = true;
+  try {
+    db = await fetchAll();
+    loaded = true;
+    connection = "ok";
+  } catch {
+    // Ante una falla se conserva el último estado válido: nunca se vuelve al
+    // podio vacío por una caída de red.
+    connection = loaded ? "offline" : "connecting";
+  } finally {
+    inflight = false;
   }
+  render();
+  if (dirty) {
+    dirty = false;
+    refresh();
+  }
+}
 
-  function tick() {
-    const deadline = computeDeadline();
-    const now = c.challenge_paused_at ? new Date(c.challenge_paused_at).getTime() : Date.now();
-    const remaining = Math.max(0, deadline - now);
-    const h = String(Math.floor(remaining / 3600000)).padStart(2, "0");
-    const m = String(Math.floor((remaining % 3600000) / 60000)).padStart(2, "0");
-    const s = String(Math.floor((remaining % 60000) / 1000)).padStart(2, "0");
-    els.timerDisplay.textContent = `${h}:${m}:${s}`;
-    if (remaining <= 0 && !c.challenge_paused_at) {
-      els.timerLabel.textContent = "Tiempo terminado";
-      els.timerLabel.classList.add("finished");
-      clearInterval(timerInterval);
-    }
-  }
-  tick();
-  if (!c.challenge_paused_at) timerInterval = setInterval(tick, 1000);
+let debounce = 0;
+function scheduleRefresh() {
+  clearTimeout(debounce);
+  debounce = setTimeout(refresh, 150);
+}
+
+function render() {
+  const view = engine.update({ ...db, loaded, connection });
+  controls.sync(view);
+  const conn = $("podio-conn");
+  conn.textContent = connection === "ok" ? "" : connection === "offline" ? "Reconectando…" : "Conectando…";
 }
 
 // ---------------------------------------------------------------------------
-// Podio (top 3) + ranking general
-// ---------------------------------------------------------------------------
-
-function displayName(g) {
-  return g.first_name || g.invitation_label || "—";
-}
-
-/**
- * Ranking unificado en vivo: ordena por (1) # de estampillas conseguidas —
- * más estampillas siempre gana — y (2) velocidad como desempate — entre
- * quienes tienen el mismo # de estampillas, gana quien las consiguió más
- * rápido (timestamp de su última estampilla más temprano). Como el
- * cronómetro del reto es el mismo para todos, comparar esos timestamps
- * directamente ya equivale a comparar su ritmo/velocidad.
- * Se recalcula en cada cambio en vivo (Realtime), así que el podio se mueve
- * solo según van consiguiendo estampillas, no solo cuando alguien termina.
- */
-function buildRanking() {
-  const total = db.totalChallenges;
-  const winnersCount = db.appConfig?.prize_winners_count ?? 3;
-  const deadline = computeDeadline();
-
-  const rows = db.guests.map((g) => {
-    const subs = db.submissions.filter((s) => s.guest_id === g.id);
-    const count = subs.length;
-    const lastStampAt = subs.length ? Math.max(...subs.map((s) => new Date(s.created_at).getTime())) : null;
-    return { g, count, lastStampAt };
-  });
-
-  rows.sort((a, b) => {
-    if (b.count !== a.count) return b.count - a.count; // más estampillas primero
-    if (a.lastStampAt === null && b.lastStampAt === null) return displayName(a.g).localeCompare(displayName(b.g));
-    if (a.lastStampAt === null) return 1;
-    if (b.lastStampAt === null) return -1;
-    return a.lastStampAt - b.lastStampAt; // más veloz (llegó antes a ese # de estampillas) primero
-  });
-
-  let winnerRank = 0;
-  return rows.map((row) => {
-    const isComplete = row.count >= total;
-    let isOfficialWinner = false;
-    if (isComplete && row.g.completed_at) {
-      winnerRank++;
-      isOfficialWinner = winnerRank <= winnersCount && (deadline === null || new Date(row.g.completed_at).getTime() <= deadline);
-    }
-    return { ...row, isComplete, isOfficialWinner };
-  });
-}
-
-function renderPodium() {
-  const total = db.totalChallenges;
-  const contenders = buildRanking()
-    .filter((r) => r.count > 0)
-    .slice(0, 3);
-
-  if (contenders.length === 0) {
-    els.podium.innerHTML = `<div class="podio-empty-msg">Todavía nadie ha conseguido una estampilla.<br />En cuanto empiecen, aquí aparecen los que van liderando — en vivo.</div>`;
-    return;
-  }
-
-  // El número de puesto solo se muestra UNA vez (el grande, de fondo, en el
-  // escalón — ver .pedestal-base::before en podio.css); ni la medalla ni el
-  // texto del escalón lo repiten.
-  const medal = ["🥇", "🥈", "🥉"];
-  els.podium.innerHTML = contenders
-    .map(({ g, count, isComplete, isOfficialWinner }, i) => {
-      const rank = i + 1;
-      const cardClass = isOfficialWinner ? "is-official" : "is-live";
-      const medalContent = isOfficialWinner ? medal[i] || "🏅" : "";
-      let statusHtml;
-      if (isOfficialWinner) {
-        const time = new Date(g.completed_at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        statusHtml = `<div class="pedestal-time">${time}</div>`;
-      } else if (isComplete) {
-        statusHtml = `<div class="pedestal-time">Completó su pasaporte</div>`;
-      } else {
-        statusHtml = `<div class="pedestal-live"><span class="live-dot"></span>${count}/${total} estampillas</div>`;
-      }
-      const baseLabel = isOfficialWinner ? "Ganador" : isComplete ? "Completo" : "En vivo";
-      return `
-      <div class="pedestal-card rank-${rank} ${cardClass}">
-        <div class="pedestal-info">
-          <div class="pedestal-medal">${medalContent}</div>
-          <div class="pedestal-name">${escapeHtml(displayName(g))}</div>
-          <div class="pedestal-table">${g.table_number ? `Mesa ${g.table_number}` : ""}</div>
-          ${statusHtml}
-        </div>
-        <div class="pedestal-base">${baseLabel}</div>
-      </div>
-    `;
-    })
-    .join("");
-}
-
-function renderRanking() {
-  const total = db.totalChallenges;
-  const rows = buildRanking();
-
-  els.ranking.innerHTML = rows
-    .map(({ g, count, isComplete, isOfficialWinner }) => {
-      const pct = Math.round((Math.min(count, total) / total) * 100);
-      const posLabel = isOfficialWinner ? "🏅" : isComplete ? "✓" : "";
-      return `
-      <div class="ranking-row ${isComplete ? "is-complete" : ""} ${isOfficialWinner ? "is-winner" : ""}">
-        <div class="r-pos">${posLabel}</div>
-        <div>
-          <div class="r-name">${escapeHtml(displayName(g))}</div>
-          <div class="r-table">${g.table_number ? `Mesa ${g.table_number}` : ""}</div>
-        </div>
-        <div class="r-progress-track"><div class="r-progress-fill" style="width:${pct}%"></div></div>
-        <div class="r-count">${count}/${total}</div>
-      </div>
-    `;
-    })
-    .join("");
-}
-
-function renderAll() {
-  renderTimer();
-  renderPodium();
-  renderRanking();
-}
-
-// ---------------------------------------------------------------------------
-// Realtime
+// Tiempo real
 // ---------------------------------------------------------------------------
 
 function subscribeRealtime() {
-  supabase
-    .channel("podio-live")
-    .on("postgres_changes", { event: "*", schema: "public", table: "guests" }, async () => {
-      await loadAll();
-      renderAll();
-    })
-    .on("postgres_changes", { event: "*", schema: "public", table: "submissions" }, async () => {
-      await loadAll();
-      renderAll();
-    })
-    .on("postgres_changes", { event: "*", schema: "public", table: "app_config" }, async () => {
-      await loadAll();
-      renderAll();
-    })
-    .subscribe();
+  const channel = supabase.channel("podio-live");
+  for (const table of ["guests", "submissions", "app_config"]) {
+    channel.on("postgres_changes", { event: "*", schema: "public", table }, scheduleRefresh);
+  }
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") scheduleRefresh();
+    else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+      if (loaded) {
+        connection = "offline";
+        render();
+      }
+    }
+  });
+  // Respaldo: aunque el tiempo real falle, la pantalla se mantiene al día.
+  setInterval(scheduleRefresh, POLL_MS);
+  window.addEventListener("online", scheduleRefresh);
+}
+
+// ---------------------------------------------------------------------------
+// Modo proyección (oculta los controles; pantalla completa)
+// ---------------------------------------------------------------------------
+
+let requestedFullscreen = false;
+function setProjection(on) {
+  document.body.classList.toggle("projection", on);
+  $("dk-projection").textContent = on ? "Salir de proyección" : "Modo proyección";
+  try {
+    localStorage.setItem(PROJECTION_KEY, on ? "1" : "0");
+  } catch {
+    /* sin localStorage: no se recuerda */
+  }
+  if (on && document.fullscreenEnabled && !document.fullscreenElement) {
+    requestedFullscreen = true;
+    document.documentElement.requestFullscreen().catch(() => (requestedFullscreen = false));
+  } else if (!on && document.fullscreenElement) {
+    requestedFullscreen = false;
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function initProjection() {
+  $("dk-projection").addEventListener("click", () => setProjection(!document.body.classList.contains("projection")));
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "p" || e.key === "P") && !e.metaKey && !e.ctrlKey && !e.altKey && els.screen.classList.contains("show")) {
+      setProjection(!document.body.classList.contains("projection"));
+    }
+  });
+  // Si el usuario sale de pantalla completa con Esc, también sale de proyección.
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && requestedFullscreen) {
+      requestedFullscreen = false;
+      setProjection(false);
+    }
+  });
+  let saved = false;
+  try {
+    saved = localStorage.getItem(PROJECTION_KEY) === "1";
+  } catch {
+    /* ignore */
+  }
+  const fromUrl = new URLSearchParams(location.search).get("proyeccion") === "1";
+  // Al restaurar no se pide pantalla completa (el navegador exige un gesto del usuario).
+  if (saved || fromUrl) {
+    document.body.classList.add("projection");
+    $("dk-projection").textContent = "Salir de proyección";
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -266,16 +203,32 @@ function subscribeRealtime() {
 // ---------------------------------------------------------------------------
 
 async function boot() {
-  await loadAll();
   els.loginScreen.style.display = "none";
-  els.shell.classList.add("show");
-  renderAll();
+  els.screen.classList.add("show");
+  engine = createPodio({
+    screenEl: els.screen,
+    stageEl: $("podio-stage"),
+    timerEl: $("podio-timer"),
+    chipEl: $("podio-chip"),
+    chipTextEl: $("podio-chip-text"),
+    titleEl: $("msg-title"),
+    subEl: $("msg-sub"),
+  });
+  controls = bindPresentationControls({
+    supabase,
+    getConfig: () => db.config,
+    buttons: { results: $("dk-results"), reveal: $("dk-reveal"), repeat: $("dk-repeat"), reset: $("dk-reset") },
+    statusEl: $("dock-status"),
+    toast,
+    onChange: refresh,
+  });
+  initProjection();
+  render(); // primer pintado: escenario en estado "boot" (sin mensajes ni datos)
+  await refresh();
   subscribeRealtime();
 }
 
 (async function init() {
   const { data } = await supabase.auth.getSession();
-  if (data?.session) {
-    await boot();
-  }
+  if (data?.session) await boot();
 })();

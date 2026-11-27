@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" class="podio-html">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="../assets/css/admin.css" />
   <link rel="stylesheet" href="../assets/css/podio.css" />
 </head>
-<body>
+<body class="podio-page">
   <!-- Login (misma cuenta compartida del panel admin) -->
   <div class="center-screen" id="login-screen">
     <div class="admin-login">
@@ -29,47 +29,38 @@
     </div>
   </div>
 
-  <!-- Podio -->
-  <div class="podio-shell" id="podio-shell">
-    <div class="podio-first-screen">
-      <header class="podio-header">
-        <div class="podio-brand">Pasaporte de <span>Nati &amp; Leo</span></div>
-        <div class="podio-timer-block">
-          <div class="podio-timer-label" id="podio-timer-label">Sin iniciar</div>
-          <div class="podio-timer" id="podio-timer">--:--:--</div>
-        </div>
+  <!-- Pantalla del podio (se proyecta; sin scroll) -->
+  <div class="podio-screen" id="podio-screen" data-stage="boot">
+    <header class="podio-top">
+      <div class="podio-brand">Pasaporte de <span>Nati &amp; Leo</span></div>
+      <div class="podio-timer-block">
+        <div class="podio-chip" id="podio-chip" data-tone="none"><i class="chip-dot"></i><span id="podio-chip-text"></span></div>
+        <div class="podio-timer" id="podio-timer" data-state="not-started">--:--:--</div>
+      </div>
+      <nav class="podio-admin-links" aria-label="Administración">
         <a class="podio-back" href="index.html">← Panel admin</a>
-      </header>
+      </nav>
+    </header>
 
-      <div class="podio-podium-stage">
-        <div class="spotlight-beam beam-1" aria-hidden="true"></div>
-        <div class="spotlight-beam beam-2" aria-hidden="true"></div>
-        <div class="spotlight-beam beam-3" aria-hidden="true"></div>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <span class="confetti" aria-hidden="true"></span>
-        <div class="podio-podium" id="podio-podium"></div>
-        <div class="podio-carpet" aria-hidden="true"></div>
-      </div>
-      <div class="podio-legend">
-        <span><span class="legend-dot legend-dot-gold"></span> Ganador confirmado</span>
-        <span><span class="legend-dot legend-dot-live"></span> Liderando ahora — puede cambiar</span>
-      </div>
-    </div>
+    <main class="podio-stage" id="podio-stage"></main>
 
-    <div class="podio-ranking-wrap">
-      <div class="podio-ranking-title">Progreso de todos los invitados</div>
-      <div class="podio-ranking" id="podio-ranking"></div>
-    </div>
+    <footer class="podio-message" role="status" aria-live="polite">
+      <h1 class="msg-title" id="msg-title"></h1>
+      <p class="msg-sub" id="msg-sub"></p>
+    </footer>
+
+    <!-- Controles discretos (se ocultan en modo proyección) -->
+    <aside class="podio-dock" id="podio-dock" aria-label="Controles de proyección y premiación">
+      <div class="dock-status" id="dock-status"></div>
+      <div class="dock-row">
+        <button type="button" id="dk-projection" title="Modo proyección (tecla P)">Modo proyección</button>
+        <button type="button" id="dk-results">Presentar resultados</button>
+        <button type="button" id="dk-reveal">Revelar ganador</button>
+        <button type="button" id="dk-repeat">Repetir celebración</button>
+        <button type="button" id="dk-reset">Volver a la competencia</button>
+      </div>
+    </aside>
+    <div class="podio-conn" id="podio-conn" aria-hidden="true"></div>
   </div>
 
   <div class="toast" id="toast"></div>
