@@ -22,7 +22,7 @@ import { createAmbient, createConfetti } from "./podio-fx.js";
 // Geometría en "unidades" (rem). La pantalla escala con la ventana (podio.css).
 const SLOT_W = 26;
 const SLOT_GAP = 2.4;
-const PLAT_H = { 1: 22, 2: 16, 3: 11.5 };
+const PLAT_H = { 1: 21, 2: 15.4, 3: 11 };
 const HERO_PLAT_H = 14.5; // altura visible de la plataforma en la pantalla final
 const SLOT_COL = { 1: 1, 2: 0, 3: 2 }; // columna visual: 2º izquierda · 1º centro · 3º derecha
 
@@ -261,6 +261,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     roll(ens.refs.num, String(c.count));
     ens.refs.of.textContent = `/${c.total} estampillas`;
     ens.refs.count.setAttribute("aria-label", `${c.count} de ${c.total} estampillas`);
+    setProgress(ens);
     return ens;
   }
 
@@ -374,12 +375,18 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     else roll(ens.refs.platNum, String(rank));
   }
 
+  /** Relleno fucsia de la píldora: estampillas / total. */
+  function setProgress(ens) {
+    ens.refs.count.style.setProperty("--p", ens.total > 0 ? String(Math.min(1, ens.count / ens.total)) : "0");
+  }
+
   function updateCount(ens, count, total, animate) {
     const delta = count - ens.count;
     ens.count = count;
     ens.total = total;
     ens.refs.of.textContent = `/${total} estampillas`;
     ens.refs.count.setAttribute("aria-label", `${count} de ${total} estampillas`);
+    setProgress(ens);
     roll(ens.refs.num, String(count), -1, animate ? 420 : 0);
     if (!animate || delta <= 0) return;
     pulse(ens.refs.glow, [{ opacity: 0, scale: 0.6 }, { opacity: 0.9, scale: 1.2, offset: 0.4 }, { opacity: 0, scale: 1.8 }], {

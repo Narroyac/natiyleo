@@ -28,14 +28,15 @@ export function hashString(s) {
   return h >>> 0;
 }
 
-// Variantes del placeholder: tonos azul/plata de la identidad, discretos.
+// Variantes del placeholder: degradados azules sutilmente distintos, con una
+// silueta clara. Es un espacio reservado temporal (el kit definitivo lo reemplaza).
 const PALETTES = [
-  ["#dfe5f4", "#9fb0da", "#0d1f4e"],
-  ["#e6e9f0", "#aab3c8", "#1b2f6b"],
-  ["#d6def2", "#8ea2d4", "#13285f"],
-  ["#eceef4", "#b8bfd1", "#233a7a"],
-  ["#d9e0f0", "#97a6cf", "#0d1f4e"],
-  ["#e3e6ee", "#a3aec6", "#16296b"],
+  ["#7691e3", "#2f4ba0"],
+  ["#6482d6", "#233c8c"],
+  ["#829be6", "#3652a8"],
+  ["#6e8adb", "#203682"],
+  ["#8aa2e8", "#3b58b0"],
+  ["#5e7dd1", "#2a4492"],
 ];
 export const AVATAR_VARIANTS = PALETTES.length;
 
@@ -45,18 +46,22 @@ export function variantFor(id) {
 }
 
 function placeholderMarkup(variant) {
-  const [c1, c2, ink] = PALETTES[variant];
+  const [top, bottom] = PALETTES[variant];
   const gid = `av-${variant}`;
   return `
     <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+          <stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/>
         </linearGradient>
+        <radialGradient id="${gid}-l" cx=".3" cy=".18" r=".7">
+          <stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </radialGradient>
       </defs>
-      <circle cx="50" cy="50" r="49" fill="url(#${gid})"/>
-      <circle cx="50" cy="40" r="15" fill="${ink}" opacity=".78"/>
-      <path d="M18 88c4-19 17-28 32-28s28 9 32 28a49 49 0 0 1-64 0z" fill="${ink}" opacity=".78"/>
+      <circle cx="50" cy="50" r="50" fill="url(#${gid})"/>
+      <circle cx="50" cy="39" r="14.5" fill="#fff" fill-opacity=".92"/>
+      <path d="M20 90c3-18 15-27 30-27s27 9 30 27a50 50 0 0 1-60 0z" fill="#fff" fill-opacity=".82"/>
+      <circle cx="50" cy="50" r="50" fill="url(#${gid}-l)"/>
     </svg>`;
 }
 
