@@ -453,17 +453,23 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       mask?.remove();
       return;
     }
+    // Ambos textos ocupan la MISMA celda (ver .ens-name): el nombre real se enfoca en
+    // su lugar mientras el enmascarado se disuelve, sin saltos de posición.
     real.animate(
       [
-        { filter: "blur(1.1rem)", opacity: 0 },
-        { filter: "blur(.8rem)", opacity: 0.85, offset: 0.25 },
-        { filter: "blur(0)", opacity: 1 },
+        { filter: "blur(.9rem)", opacity: 0, transform: "scale(.96)" },
+        { filter: "blur(.4rem)", opacity: 0.75, transform: "scale(.985)", offset: 0.5 },
+        { filter: "blur(0)", opacity: 1, transform: "scale(1)" },
       ],
-      { duration, easing: EASE_SOFT },
+      { duration, easing: "cubic-bezier(.3, .6, .3, 1)", fill: "backwards" },
     );
     if (mask) {
       mask
-        .animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration * 0.45, easing: EASE_SOFT, fill: "forwards" })
+        .animate([{ opacity: 0.62, filter: "blur(.3rem)" }, { opacity: 0, filter: "blur(.7rem)" }], {
+          duration: duration * 0.7,
+          easing: EASE_SOFT,
+          fill: "forwards",
+        })
         .finished.then(() => mask.remove())
         .catch(() => {});
     }
@@ -606,7 +612,9 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     root.dataset.mode = mode;
     if (screenEl) screenEl.dataset.mode = mode;
     for (const ens of state.ens.values()) {
-      ens.el.classList.toggle("is-hero", ens.isWinner && (mode === "final" || mode === "reveal-c"));
+      // El ganador adopta su escala de protagonista desde reveal-b: así el nombre (aún oculto)
+      // ya tiene su tamaño final cuando se revela en reveal-c.
+      ens.el.classList.toggle("is-hero", ens.isWinner && (mode === "final" || mode === "reveal-c" || mode === "reveal-b"));
       ens.el.classList.toggle("is-dim", !ens.isWinner && mode !== "normal");
     }
     relayout({ instant, duration, easing: EASE_SOFT });

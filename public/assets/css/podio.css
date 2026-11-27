@@ -284,6 +284,9 @@ body.podio-page {
   transition: font-size 1.2s ease;
 }
 .ens-name {
+  display: grid; /* máscara y nombre real comparten celda: se revelan en su lugar */
+  justify-items: center;
+  align-items: center;
   min-height: 2.1rem;
   margin-top: 0.25rem;
   font-size: 1.6rem;
@@ -302,7 +305,8 @@ body.podio-page {
   user-select: none;
   pointer-events: none;
 }
-.name-real { display: inline-block; }
+.ens-name > * { grid-area: 1 / 1; }
+.name-real { display: inline-block; white-space: nowrap; }
 
 .ens-count {
   position: relative;
