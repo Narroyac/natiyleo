@@ -75,7 +75,7 @@ async function fetchRows(table, columns) {
 
 async function fetchAll() {
   const [guests, submissions, challenges, cfg] = await Promise.all([
-    fetchRows("guests", "id, first_name, invitation_label, table_number, completed_at"),
+    fetchRows("guests", "id, first_name, invitation_label, table_number"),
     fetchRows("submissions", "guest_id, created_at"),
     fetchRows("challenges", "id"),
     supabase.from("app_config").select("*").single(),

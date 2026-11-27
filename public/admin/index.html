@@ -125,7 +125,7 @@
       <!-- Finalización -->
       <section class="admin-panel" id="panel-finalizacion">
         <div class="panel-header">
-          <div><h1>Finalización</h1><div class="panel-sub">Orden de llegada y control del cronómetro del reto.</div></div>
+          <div><h1>Finalización</h1><div class="panel-sub">Clasificación y control del cronómetro del reto.</div></div>
         </div>
 
         <div class="admin-card">
@@ -180,10 +180,11 @@
         </div>
 
         <div class="admin-card">
-          <h2>Orden de llegada</h2>
+          <h2>Clasificación</h2>
+          <p class="panel-sub" style="margin-bottom: var(--space-3);">Más estampillas primero; con la misma cantidad, gana quien obtuvo la última antes. Solo hay un ganador: el 1.º, confirmado al terminar el tiempo.</p>
           <div class="admin-table-wrap">
             <table class="admin-table">
-              <thead><tr><th>Puesto</th><th>Nombre</th><th>Código</th><th>Hora</th></tr></thead>
+              <thead><tr><th>Puesto</th><th>Nombre</th><th>Código</th><th>Estampillas</th><th>Última estampilla</th></tr></thead>
               <tbody id="ranking-tbody"></tbody>
             </table>
           </div>

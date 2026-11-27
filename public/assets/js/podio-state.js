@@ -7,9 +7,8 @@
 export const TOP_N = 3;
 
 // Una vez que el tiempo termina, la clasificación se calcula solo con las
-// estampillas obtenidas hasta el límite. Sin esto, una estampilla que llegue
-// después del cierre reordenaría el podio ya "congelado". Es presentación, no
-// una regla nueva: el ganador oficial ya exigía completed_at <= límite.
+// estampillas obtenidas hasta el límite: una estampilla que llegue después del
+// cierre no puede reordenar el podio ya "congelado".
 export const FREEZE_AT_DEADLINE = true;
 
 // ---------------------------------------------------------------------------
@@ -72,25 +71,38 @@ export function displayName(g) {
 }
 
 /**
- * Ordena por (1) # de estampillas — más estampillas siempre gana — y (2)
- * velocidad como desempate: entre quienes tienen el mismo #, gana quien llegó
- * antes. Ganador oficial = completó todo (con completed_at), dentro de los
- * primeros `prize_winners_count` y antes del límite.
+ * Marca de tiempo de un registro de la base de datos con TODA su precisión
+ * (microsegundos), como entero comparable. Date solo llega a milisegundos, así
+ * que los dígitos extra se leen aparte: nada se redondea a segundos ni minutos.
  */
-export function buildRanking({ guests, submissions, totalChallenges, config, now = Date.now() }) {
-  const total = totalChallenges;
-  const winnersCount = config?.prize_winners_count ?? 3;
+export function tsKey(iso) {
+  const frac = /\.(\d+)/.exec(iso);
+  const micro = frac ? Number(`${frac[1]}000000`.slice(3, 6)) : 0;
+  const ms = Date.parse(String(iso).replace(/(\.\d{3})\d+/, "$1"));
+  return ms * 1000 + micro;
+}
+
+/**
+ * ÚNICA fuente de la clasificación (podio en vivo, panel admin y ganador final):
+ *   1) más estampillas válidas primero (prioridad absoluta);
+ *   2) con la misma cantidad, gana quien obtuvo su ÚLTIMA estampilla antes
+ *      (timestamp del servidor, `submissions.created_at`, a precisión completa).
+ * No hay puntaje ponderado ni otro criterio. Si dos participantes empatan en
+ * ambos, queda el orden en que llegaron los datos (no se inventa otra regla).
+ * Una vez terminado el tiempo solo cuentan las estampillas hasta el límite.
+ */
+export function buildRanking({ guests, submissions, config, now = Date.now() }) {
   const deadline = computeDeadline(config);
-  const cutoff = FREEZE_AT_DEADLINE && deadline !== null && isTimeUp(config, now) ? deadline : Infinity;
+  const cutoff = FREEZE_AT_DEADLINE && deadline !== null && isTimeUp(config, now) ? deadline * 1000 : Infinity;
 
   const byGuest = new Map();
   for (const s of submissions) {
-    const t = new Date(s.created_at).getTime();
+    const t = tsKey(s.created_at);
     if (t > cutoff) continue;
     const e = byGuest.get(s.guest_id);
     if (e) {
       e.count += 1;
-      e.last = Math.max(e.last, t);
+      if (t > e.last) e.last = t;
     } else {
       byGuest.set(s.guest_id, { count: 1, last: t });
     }
@@ -98,28 +110,15 @@ export function buildRanking({ guests, submissions, totalChallenges, config, now
 
   const rows = guests.map((g) => {
     const e = byGuest.get(g.id);
-    return { g, count: e ? e.count : 0, lastStampAt: e ? e.last : null };
+    return { g, count: e ? e.count : 0, lastKey: e ? e.last : null };
   });
 
   rows.sort((a, b) => {
     if (b.count !== a.count) return b.count - a.count;
-    if (a.lastStampAt === null && b.lastStampAt === null) return displayName(a.g).localeCompare(displayName(b.g));
-    if (a.lastStampAt === null) return 1;
-    if (b.lastStampAt === null) return -1;
-    return a.lastStampAt - b.lastStampAt;
+    if (a.lastKey === null || b.lastKey === null) return 0; // 0 estampillas: no se clasifican
+    return a.lastKey - b.lastKey;
   });
-
-  let winnerRank = 0;
-  return rows.map((row) => {
-    const isComplete = total > 0 && row.count >= total;
-    let isOfficialWinner = false;
-    if (isComplete && row.g.completed_at) {
-      winnerRank++;
-      isOfficialWinner =
-        winnerRank <= winnersCount && (deadline === null || new Date(row.g.completed_at).getTime() <= deadline);
-    }
-    return { ...row, isComplete, isOfficialWinner };
-  });
+  return rows;
 }
 
 // ---------------------------------------------------------------------------
@@ -160,13 +159,7 @@ const CHIP = {
   final: { text: "Resultados", tone: "ended" },
 };
 
-function messageFor(stage, { pending, noWinner }) {
-  if (stage === "ended") {
-    if (pending) return { title: "¡Llegó el momento!", sub: "Estamos confirmando los resultados…" };
-    if (noWinner) {
-      return { title: "La competencia ha terminado", sub: "Esta vez nadie completó el pasaporte a tiempo. ¡Gracias por jugar!" };
-    }
-  }
+function messageFor(stage) {
   return MESSAGES[stage] || MESSAGES.boot;
 }
 
@@ -187,8 +180,6 @@ export function deriveView(input) {
       ended: false,
       contenders: [],
       winnerId: null,
-      pending: false,
-      noWinner: false,
       validResult: false,
       presentation: "competing",
       nonce: 0,
@@ -202,22 +193,20 @@ export function deriveView(input) {
 
   const phase = competitionPhase(config, now);
   const ended = phase === "ended";
-  const ranking = buildRanking({ guests, submissions, totalChallenges, config, now });
+  const ranking = buildRanking({ guests, submissions, config, now });
   const eligible = ranking.filter((r) => r.count > 0).slice(0, TOP_N);
 
-  // Resultado pendiente: alguien ya tiene todo completo pero todavía no figura
-  // su completed_at (desfase de sincronización) → no se anuncia nada aún.
-  const pending = ended && ranking.some((r) => r.isComplete && !r.g.completed_at);
-  const top = ranking[0];
-  const winnerRow = ended && !pending && top?.isOfficialWinner ? top : null;
-  const noWinner = ended && !pending && !winnerRow;
+  // Ganador = primer lugar de la clasificación definitiva, con al menos una
+  // estampilla válida. No se exige completar el pasaporte. Mientras corre el
+  // tiempo solo hay líderes, nunca ganadores.
+  const winnerRow = ended && eligible.length > 0 ? eligible[0] : null;
   const presentation = config?.podium_stage || "competing";
 
   let stage;
   if (phase === "not-started") stage = "idle";
   else if (!ended) stage = eligible.length === 0 ? "open-empty" : eligible.length < TOP_N ? "partial" : "live";
-  // Tiempo vencido pero sin ningún participante con estampillas: no hay nada que
-  // premiar ni "terminar", se muestra la pantalla de expectativa (nunca un cierre).
+  // Tiempo vencido y ningún participante con estampillas: único caso sin ganador.
+  // No hay nada que premiar, se muestra la pantalla de expectativa (nunca un cierre).
   else if (eligible.length === 0) stage = "idle";
   else if (winnerRow && presentation === "reveal") stage = "final";
   else if (winnerRow && presentation === "results") stage = "results";
@@ -244,12 +233,10 @@ export function deriveView(input) {
     ended,
     contenders,
     winnerId: winnerRow ? winnerRow.g.id : null,
-    pending,
-    noWinner,
     validResult: !!winnerRow,
     presentation,
     nonce: config?.podium_celebration_nonce ?? 0,
-    message: messageFor(stage, { pending, noWinner }),
+    message: messageFor(stage),
     lighting: LIGHTING[stage],
     chip,
     total: totalChallenges,
@@ -264,7 +251,6 @@ export function controlState(view) {
   let hint = "";
   if (!view.ended) hint = "Disponible cuando termine el tiempo.";
   else if (view.contenders.length === 0) hint = "Aún no hay participantes con estampillas.";
-  else if (view.pending) hint = "Confirmando resultados…";
   else if (!valid) hint = "Sin ganador confirmado: no hay revelación.";
   else if (view.presentation === "reveal") hint = "Ganador revelado.";
   else if (view.presentation === "results") hint = "Mostrando resultados.";

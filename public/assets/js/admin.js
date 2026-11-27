@@ -1,7 +1,7 @@
 // Pasaporte de Boda — Nati & Leo — Panel de administración
 
 import { supabase, storageUrl } from "./supabase-client.js";
-import { deriveView } from "./podio-state.js";
+import { deriveView, buildRanking, competitionPhase } from "./podio-state.js";
 import { bindPresentationControls } from "./podio-controls.js";
 
 const ADMIN_EMAIL = "narroyac@gmail.com";
@@ -447,25 +447,29 @@ function renderComments() {
 // ---------------------------------------------------------------------------
 
 function renderRanking() {
-  const winners = db.appConfig?.prize_winners_count ?? 3;
-  const finished = db.guests
-    .filter((g) => g.completed_at)
-    .sort((a, b) => new Date(a.completed_at) - new Date(b.completed_at));
+  // Misma clasificación que el podio en vivo (podio-state.js → buildRanking):
+  // más estampillas primero; a igual cantidad, gana quien obtuvo la última antes.
+  const now = Date.now();
+  const ended = competitionPhase(db.appConfig, now) === "ended";
+  const ranked = buildRanking({ guests: db.guests, submissions: db.submissions, config: db.appConfig, now }).filter((r) => r.count > 0);
+  const total = db.challenges.length;
 
   const tbody = document.getElementById("ranking-tbody");
-  if (finished.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="panel-sub">Nadie ha completado su pasaporte todavía.</td></tr>`;
+  if (ranked.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="panel-sub">Nadie tiene estampillas todavía.</td></tr>`;
     return;
   }
-  tbody.innerHTML = finished
-    .map((g, i) => {
+  tbody.innerHTML = ranked
+    .map((r, i) => {
       const rank = i + 1;
       const rankBadge =
-        rank <= winners
-          ? `<span class="badge badge-rank${rank}">🏅 #${rank}</span>`
+        rank === 1
+          ? `<span class="badge badge-rank1">${ended ? "🏅 Ganador" : "Líder"}</span>`
           : `<span class="badge badge-count">#${rank}</span>`;
-      const time = new Date(g.completed_at).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "medium" });
-      return `<tr><td>${rankBadge}</td><td>${escapeHtml(g.first_name)}</td><td>${escapeHtml(g.code)}</td><td>${time}</td></tr>`;
+      // Precisión completa del servidor (microsegundos), sin redondear.
+      const micro = String(r.lastKey % 1000000).padStart(6, "0");
+      const time = new Date(Math.floor(r.lastKey / 1000)).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "medium" });
+      return `<tr><td>${rankBadge}</td><td>${escapeHtml(r.g.first_name)}</td><td>${escapeHtml(r.g.code)}</td><td>${r.count}/${total}</td><td>${time}.${micro}</td></tr>`;
     })
     .join("");
 }
@@ -596,6 +600,7 @@ function renderPresentation() {
     loaded: true,
   });
   presentation.sync(view);
+  renderRanking();
 }
 
 function renderTimer() {

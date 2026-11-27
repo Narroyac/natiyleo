@@ -1156,22 +1156,17 @@ async function submitChallengeAndCelebrate(
   await refreshAndRerender();
 
   if (!wasCompleted && state.guest.completed_at) {
-    await showCelebration();
+    showCelebration();
   }
 }
 
-async function showCelebration() {
-  const { data } = await supabase.rpc("get_guest_rank", { p_code: state.code });
-  const info = data && data[0];
-  if (info?.prize_eligible) {
-    els.celebrationMedal.textContent = "🏆";
-    els.celebrationTitle.textContent = "¡Ganaste el premio!";
-    els.celebrationBody.textContent = `Completaste tu pasaporte en el puesto ${info.rank}. Reclama tu premio con Nati o Leo en el evento.`;
-  } else {
-    els.celebrationMedal.textContent = "🎉";
-    els.celebrationTitle.textContent = "¡Pasaporte completo!";
-    els.celebrationBody.textContent = "Completaste los 11 retos. ¡Gracias por celebrar con nosotros!";
-  }
+// Completar el pasaporte NO define al ganador: el premio es para quien más
+// estampillas tenga (y, en empate, la haya conseguido antes) cuando se acabe el
+// tiempo. Por eso aquí nunca se anuncia un premio.
+function showCelebration() {
+  els.celebrationMedal.textContent = "🎉";
+  els.celebrationTitle.textContent = "¡Pasaporte completo!";
+  els.celebrationBody.textContent = `Completaste los ${state.challenges.length} retos. El ganador se conocerá cuando termine el tiempo. ¡Mucha suerte!`;
   els.celebration.classList.add("show");
 }
 els.celebrationClose.addEventListener("click", () => els.celebration.classList.remove("show"));
