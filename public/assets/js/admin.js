@@ -1,6 +1,8 @@
 // Pasaporte de Boda — Nati & Leo — Panel de administración
 
 import { supabase, storageUrl } from "./supabase-client.js";
+import { deriveView } from "./podio-state.js";
+import { bindPresentationControls } from "./podio-controls.js";
 
 const ADMIN_EMAIL = "narroyac@gmail.com";
 
@@ -564,8 +566,41 @@ function computeDeadline() {
   return start + durationMs + extraMs;
 }
 
+// ---------------------------------------------------------------------------
+// Premiación en vivo (misma lógica y mismos controles que la pantalla del podio)
+// ---------------------------------------------------------------------------
+
+const presentation = bindPresentationControls({
+  supabase,
+  getConfig: () => db.appConfig,
+  buttons: {
+    results: document.getElementById("pres-results"),
+    reveal: document.getElementById("pres-reveal"),
+    repeat: document.getElementById("pres-repeat"),
+    reset: document.getElementById("pres-reset"),
+  },
+  statusEl: document.getElementById("presentation-status"),
+  toast,
+  onChange: async () => {
+    await loadAll();
+    renderPresentation();
+  },
+});
+
+function renderPresentation() {
+  const view = deriveView({
+    guests: db.guests,
+    submissions: db.submissions,
+    totalChallenges: db.challenges.length,
+    config: db.appConfig,
+    loaded: true,
+  });
+  presentation.sync(view);
+}
+
 function renderTimer() {
   const c = db.appConfig;
+  renderPresentation();
   document.getElementById("timer-duration").value = c?.challenge_duration_minutes ?? 15;
 
   const statusEl = document.getElementById("timer-status");
@@ -595,6 +630,7 @@ function renderTimer() {
     if (remaining <= 0 && !c.challenge_paused_at) {
       statusEl.textContent = "Tiempo terminado.";
       clearInterval(timerInterval);
+      renderPresentation();
     }
   }
   tick();
@@ -613,6 +649,9 @@ document.getElementById("timer-start").addEventListener("click", async () => {
     })
     .eq("id", true);
   if (error) return toast("No se pudo iniciar.", true);
+  // Nueva ronda: la presentación vuelve a "competencia". Es un paso aparte y
+  // opcional (si todavía no se corrió el SQL 0018, simplemente se ignora).
+  await supabase.from("app_config").update({ podium_stage: "competing" }).eq("id", true);
   toast("Cronómetro iniciado.");
   await loadAll();
   renderTimer();
