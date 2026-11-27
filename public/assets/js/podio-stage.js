@@ -23,7 +23,7 @@ import { createAmbient, createConfetti } from "./podio-fx.js";
 const SLOT_W = 26;
 const SLOT_GAP = 2.4;
 const PLAT_H = { 1: 21, 2: 15.4, 3: 11 };
-const HERO_PLAT_H = 14.5; // altura visible de la plataforma en la pantalla final
+const HERO_PLAT_H = 12.5; // altura visible de la plataforma en la pantalla final
 const SLOT_COL = { 1: 1, 2: 0, 3: 2 }; // columna visual: 2º izquierda · 1º centro · 3º derecha
 
 // Curva con ligera "inercia" (sobrepasa un poco y asienta) para el movimiento.
@@ -220,8 +220,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     el.style.width = `${SLOT_W}rem`;
     el.innerHTML = `
       <div class="ens-info">
-        <i class="ens-halo" aria-hidden="true"></i>
-        <div class="ens-avatar"></div>
+        <div class="ens-avatar"><i class="ens-halo" aria-hidden="true"></i></div>
         <div class="ens-table"></div>
         <div class="ens-name" aria-label="Nombre oculto hasta la revelación"><span class="name-mask" aria-hidden="true"></span></div>
         <div class="ens-count"><i class="cnt-glow" aria-hidden="true"></i><span class="cnt-num roll"></span><span class="cnt-of"></span></div>
@@ -614,6 +613,8 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
   }
 
   function celebrate(ens, { big = true } = {}) {
+    // idle → celebrate: así el kit repite el gesto y la corona también en "repetir celebración".
+    ens.avatar.setState("idle");
     ens.avatar.setState("celebrate");
     pulse(ens.refs.avatarWrap, [{ translate: "0 0", scale: 1 }, { translate: "0 -1.6rem", scale: 1.16, offset: 0.4 }, { translate: "0 -.3rem", scale: 1.06 }], {
       duration: 1500,
@@ -688,7 +689,10 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
         else {
           setLighting("celebrate");
           setMode("final", { instant: true });
-          if (w) showName(w, { instant: true });
+          if (w) {
+            showName(w, { instant: true });
+            w.avatar.setState("celebrate"); // recarga en la pantalla final: el ganador sigue celebrando
+          }
           confetti.loop(true);
         }
       }
@@ -697,6 +701,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       confetti.loop(false);
       confetti.clear();
       setMode("normal");
+      state.ens.forEach((e) => e.avatar.setState("idle")); // nadie celebra fuera de la revelación
     }
 
     if (!state.revealPlaying) {

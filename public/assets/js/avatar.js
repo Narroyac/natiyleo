@@ -1,7 +1,7 @@
 // Pasaporte de Boda — Nati & Leo — Avatar del podio.
-// Componente reutilizable que NO depende de ningún diseño de personaje. Hoy
-// dibuja un placeholder neutro; el kit de avatares (gatos) se enchufa después
-// con registerAvatarKit() sin tocar el podio.
+// Componente reutilizable que NO depende de ningún diseño de personaje. Con el
+// kit registrado (cat-avatar.js, ver podio-engine.js) dibuja los gatos; sin kit,
+// cae a un placeholder neutro. El kit se enchufa con registerAvatarKit().
 //
 // Contrato del kit (todo opcional salvo mount):
 //   kit.mount(el, { id, variant })   → dibuja el personaje dentro de `el`
@@ -42,7 +42,9 @@ export const AVATAR_VARIANTS = PALETTES.length;
 
 /** Asignación estable: el mismo participante siempre recibe la misma variante. */
 export function variantFor(id) {
-  return hashString(String(id)) % AVATAR_VARIANTS;
+  // Con el kit registrado, la variante se reparte entre sus personajes (12); la
+  // asignación es determinista: el mismo participante siempre recibe el mismo.
+  return hashString(String(id)) % (kit?.variantCount || AVATAR_VARIANTS);
 }
 
 function placeholderMarkup(variant) {

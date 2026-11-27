@@ -9,6 +9,11 @@
 
 import { deriveView, timerSnapshot, competitionPhase } from "./podio-state.js";
 import { createStage } from "./podio-stage.js";
+import { registerAvatarKit } from "./avatar.js";
+import catKit from "./cat-avatar.js";
+
+// Kit definitivo de avatares (gatos). Debe quedar registrado antes de crear escenarios.
+registerAvatarKit(catKit);
 
 export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, titleEl, subEl }) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;

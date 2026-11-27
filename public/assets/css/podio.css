@@ -288,50 +288,50 @@ body.podio-page {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 1.4rem;
+  z-index: 2;
+  margin-bottom: -1.7rem;
   text-align: center;
   white-space: nowrap;
 }
 
-/* ---------- avatar ---------- */
+/* ---------- avatar (gato del kit: fondo transparente, sin marco circular) ---------- */
+/* Orden visual: mesa · nombre · conteo, y el gato DE PIE sobre la plataforma. */
+.ens-table { order: 1; }
+.ens-name { order: 2; }
+.ens-count { order: 3; }
+.ens-avatar { order: 4; }
 .ens-halo {
   position: absolute;
   left: 50%;
-  top: 3.5rem;
-  width: 16rem;
+  top: 52%;
+  width: 17rem;
   height: 17rem;
-  margin: -8rem 0 0 -8rem;
+  margin: -8.5rem 0 0 -8.5rem;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(110, 140, 232, 0.55), rgba(110, 140, 232, 0) 100%);
+  background: radial-gradient(closest-side, rgba(110, 140, 232, 0.5), rgba(110, 140, 232, 0) 100%);
   opacity: 0;
   pointer-events: none;
 }
-.ens[data-rank="1"] .ens-table { font-size: 3.3rem; }
-.ens[data-rank="1"] .ens-avatar { width: 8rem; height: 8rem; }
 .ens-avatar {
   position: relative;
-  width: 6.4rem;
-  height: 6.4rem;
+  width: 12rem;
+  height: 11.14rem; /* proporción del lienzo del kit (280 × 260) */
+  margin-top: 1rem;
   transition: width 1.2s ease, height 1.2s ease;
 }
+.ens[data-rank="1"] .ens-table { font-size: 3.3rem; }
+.ens[data-rank="1"] .ens-avatar { width: 14rem; height: 13rem; }
 .avatar { position: relative; width: 100%; height: 100%; }
-.avatar-body {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  box-shadow: 0 0 0 0.3rem #fff, 0 0 0 0.42rem rgba(13, 31, 78, 0.1), 0 0.8rem 1.8rem rgba(13, 31, 78, 0.26);
-  overflow: hidden;
-}
-.avatar-body svg { display: block; width: 100%; height: 100%; }
+.avatar-body { width: 100%; height: 100%; filter: drop-shadow(0 0.5rem 0.5rem rgba(13, 31, 78, 0.16)); transition: filter 0.7s ease; }
 .ens.is-surging .ens-halo { background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.6), rgba(var(--pink-rgb), 0) 100%); }
-.ens-avatar .avatar-body { transition: box-shadow 0.7s ease; }
-.ens.is-surging .avatar-body { box-shadow: 0 0 0 0.3rem #fff, 0 0 2.4rem 0.5rem rgba(var(--pink-rgb), 0.55), 0 0.8rem 1.8rem rgba(13, 31, 78, 0.28); }
-.avatar-accessory { position: absolute; left: 50%; top: -1.2rem; width: 5rem; height: 5rem; margin-left: -2.5rem; pointer-events: none; }
+.ens.is-surging .avatar-body { filter: drop-shadow(0 0 1.3rem rgba(var(--pink-rgb), 0.65)) drop-shadow(0 0.5rem 0.5rem rgba(13, 31, 78, 0.16)); }
+/* La corona la entrega el kit dentro de su SVG; este contenedor externo queda
+   vacío para no duplicarla (punto de integración de otros accesorios). */
 .avatar-accessory:empty { display: none; }
 
 /* ---------- mesa · nombre · conteo ---------- */
 .ens-table {
-  margin-top: 1rem;
+  margin-top: 0;
   font-family: var(--font-serif);
   font-size: 2.8rem;
   line-height: 1.05;
@@ -495,7 +495,7 @@ body.podio-page {
 .ens .plat[data-tone="2"] { --visible: 15.4rem; --num: #2a3a63; --num-shadow: rgba(255, 255, 255, 0.85); }
 .ens .plat[data-tone="3"] { --visible: 11rem; --num: #6a5a3e; --num-shadow: rgba(255, 255, 255, 0.8); }
 .ens .plat[data-tone="3"] .plat-num { font-size: 7rem; }
-.ens.is-hero .plat { --visible: 14.5rem; }
+.ens.is-hero .plat { --visible: 12.5rem; }
 .plat.is-slot { --visible: 100%; }
 .plat.is-slot .plat-num { top: 3rem; bottom: 0; height: auto; font-size: 8.5rem; }
 .plat.is-slot[data-tone="3"] .plat-num { font-size: 7rem; }
@@ -503,12 +503,12 @@ body.podio-page {
 .slot[data-rank="1"] { filter: drop-shadow(0 0 2.6rem rgba(63, 99, 216, 0.32)); }
 
 /* ---------- modos de composición ---------- */
-.ens.is-hero .ens-avatar, .ens.is-hero[data-rank="1"] .ens-avatar { width: 9.5rem; height: 9.5rem; }
-.ens.is-hero .ens-table, .ens.is-hero[data-rank="1"] .ens-table { font-size: 4rem; }
-.ens.is-hero .ens-name { font-size: 4.2rem; min-height: 5rem; }
+.ens.is-hero .ens-avatar, .ens.is-hero[data-rank="1"] .ens-avatar { width: 21rem; height: 19.5rem; }
+.ens.is-hero .ens-table, .ens.is-hero[data-rank="1"] .ens-table { font-size: 3.6rem; }
+.ens.is-hero .ens-name { font-size: 3.9rem; min-height: 4.6rem; }
 .ens.is-hero .cnt-num { font-size: 3.8rem; }
 .ens.is-hero .ens-halo { background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.5), rgba(110, 140, 232, 0.25) 60%, rgba(110, 140, 232, 0) 100%); }
-.ens.is-hero .ens-halo { width: 22rem; height: 22rem; margin: -11rem 0 0 -11rem; top: 5rem; }
+.ens.is-hero .ens-halo { width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem; }
 .ens.is-dim .ens-info { transition: opacity 0.8s ease; }
 
 [data-mode="final"] .podio-top .podio-brand { opacity: 0.6; }
