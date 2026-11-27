@@ -296,7 +296,7 @@ body.podio-page {
 }
 .name-mask {
   display: inline-block;
-  filter: blur(0.3rem);
+  filter: blur(0.2em); /* proporcional al tamaño: igual de ilegible en chico y en grande */
   opacity: 0.62;
   letter-spacing: 0.06em;
   color: var(--navy-soft);
@@ -306,6 +306,8 @@ body.podio-page {
   pointer-events: none;
 }
 .ens-name > * { grid-area: 1 / 1; }
+/* Ya con el nombre real (aún borroso): sin relleno de letras ni bordes difuminados. */
+.name-mask.is-armed { letter-spacing: 0; -webkit-mask-image: none; mask-image: none; }
 .name-real { display: inline-block; white-space: nowrap; }
 
 .ens-count {

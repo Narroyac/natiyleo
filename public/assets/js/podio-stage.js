@@ -429,13 +429,35 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
   // --- nombre: enmascarado hasta la revelación ---
 
   function fitName(ens) {
-    const real = ens.refs.name.querySelector(".name-real");
-    if (!real) return;
-    real.style.fontSize = "";
+    const el = ens.refs.name.querySelector(".name-real, .name-mask.is-armed");
+    if (!el) return;
+    el.style.fontSize = "";
     const hero = ens.el.classList.contains("is-hero");
     const max = (hero ? 100 : SLOT_W * 0.96) * unit();
-    const w = real.getBoundingClientRect().width;
-    if (w > max) real.style.fontSize = `${Math.max(40, (max / w) * 100)}%`;
+    const w = el.getBoundingClientRect().width;
+    if (w > max) el.style.fontSize = `${Math.max(40, (max / w) * 100)}%`;
+  }
+
+  /** Prepara la revelación: el texto desenfocado pasa a ser el nombre REAL (todavía
+   * ilegible por el desenfoque), de modo que lo que se enfoca después es exactamente
+   * lo que se veía borroso. Hasta este momento el DOM solo contiene un texto de relleno. */
+  function armName(ens) {
+    if (ens.nameRevealed) return;
+    const mask = ens.refs.name.querySelector(".name-mask");
+    if (!mask || mask.classList.contains("is-armed")) return;
+    mask.textContent = ens.name;
+    mask.classList.add("is-armed");
+    fitName(ens);
+  }
+
+  /** Cancela una revelación a medias: vuelve al texto de relleno. */
+  function disarmName(ens) {
+    if (ens.nameRevealed) return;
+    const mask = ens.refs.name.querySelector(".name-mask.is-armed");
+    if (!mask) return;
+    mask.classList.remove("is-armed");
+    mask.style.fontSize = "";
+    mask.textContent = maskFor(ens.id);
   }
 
   function showName(ens, { instant = false, duration = 1600 } = {}) {
@@ -443,36 +465,35 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     ens.nameRevealed = true;
     const holder = ens.refs.name;
     holder.removeAttribute("aria-label");
-    const real = document.createElement("span");
-    real.className = "name-real";
-    real.textContent = ens.name;
-    holder.appendChild(real);
+    let el = holder.querySelector(".name-mask");
+    if (!el) {
+      el = document.createElement("span");
+      el.className = "name-mask";
+      holder.appendChild(el);
+    }
+    el.textContent = ens.name;
+    el.classList.add("is-armed");
     fitName(ens);
-    const mask = holder.querySelector(".name-mask");
+    // Un SOLO elemento: el mismo texto borroso se enfoca en su lugar (no hay segundo texto).
+    const settle = () => {
+      el.classList.remove("name-mask", "is-armed");
+      el.classList.add("name-real");
+      el.removeAttribute("aria-hidden");
+      el.getAnimations().forEach((a) => a.cancel());
+      fitName(ens);
+    };
     if (instant || reducedMotion) {
-      mask?.remove();
+      settle();
       return;
     }
-    // Ambos textos ocupan la MISMA celda (ver .ens-name): el nombre real se enfoca en
-    // su lugar mientras el enmascarado se disuelve, sin saltos de posición.
-    real.animate(
+    el.animate(
       [
-        { filter: "blur(.9rem)", opacity: 0, transform: "scale(.96)" },
-        { filter: "blur(.4rem)", opacity: 0.75, transform: "scale(.985)", offset: 0.5 },
-        { filter: "blur(0)", opacity: 1, transform: "scale(1)" },
+        { filter: "blur(.2em)", opacity: 0.62, color: "#5a6787", letterSpacing: "0em" },
+        { filter: "blur(.09em)", opacity: 0.85, offset: 0.5 },
+        { filter: "blur(0)", opacity: 1, color: "#0d1f4e", letterSpacing: "0em" },
       ],
-      { duration, easing: "cubic-bezier(.3, .6, .3, 1)", fill: "backwards" },
-    );
-    if (mask) {
-      mask
-        .animate([{ opacity: 0.62, filter: "blur(.3rem)" }, { opacity: 0, filter: "blur(.7rem)" }], {
-          duration: duration * 0.7,
-          easing: EASE_SOFT,
-          fill: "forwards",
-        })
-        .finished.then(() => mask.remove())
-        .catch(() => {});
-    }
+      { duration, easing: "cubic-bezier(.3, .6, .3, 1)" },
+    ).finished.then(settle).catch(() => {});
   }
 
   function hideName(ens) {
@@ -668,7 +689,10 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       setMessage({ title: "¡Llegó el momento!", sub: "" });
     });
     // B — ascenso del ganador
-    at(1500, () => setMode("reveal-b", { duration: 1500 }));
+    at(1500, () => {
+      armName(ens); // el nombre real queda (aún desenfocado) donde se va a revelar
+      setMode("reveal-b", { duration: 1500 });
+    });
     // C — revelación
     at(3300, () => {
       setMode("reveal-c", { duration: 1200 });
@@ -721,7 +745,10 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       confetti.loop(false);
       confetti.clear();
       setMode("normal");
-      state.ens.forEach((e) => e.avatar.setState("idle")); // nadie celebra fuera de la revelación
+      state.ens.forEach((e) => {
+        e.avatar.setState("idle"); // nadie celebra fuera de la revelación
+        disarmName(e);
+      });
     }
 
     if (!state.revealPlaying) {
