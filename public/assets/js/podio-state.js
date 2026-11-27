@@ -6,6 +6,16 @@
 
 export const TOP_N = 3;
 
+// Los retos 1 (confirmar asistencia) y 2 (elegir menú) NO puntúan en la
+// competencia: la cuenta de estampillas empieza en el reto 3 (mismo criterio de
+// la app: "retos 3 al 10"). Se identifican por `challenges.sort_order`.
+export const FIRST_SCORING_SORT_ORDER = 3;
+
+/** Retos que puntúan (los que cuentan para el podio y su total). */
+export function scoringChallenges(challenges = []) {
+  return challenges.filter((c) => c.sort_order >= FIRST_SCORING_SORT_ORDER);
+}
+
 // Una vez que el tiempo termina, la clasificación se calcula solo con las
 // estampillas obtenidas hasta el límite: una estampilla que llegue después del
 // cierre no puede reordenar el podio ya "congelado".
@@ -91,12 +101,14 @@ export function tsKey(iso) {
  * ambos, queda el orden en que llegaron los datos (no se inventa otra regla).
  * Una vez terminado el tiempo solo cuentan las estampillas hasta el límite.
  */
-export function buildRanking({ guests, submissions, config, now = Date.now() }) {
+export function buildRanking({ guests, submissions, challenges, config, now = Date.now() }) {
+  const scoring = new Set(scoringChallenges(challenges).map((c) => c.id));
   const deadline = computeDeadline(config);
   const cutoff = FREEZE_AT_DEADLINE && deadline !== null && isTimeUp(config, now) ? deadline * 1000 : Infinity;
 
   const byGuest = new Map();
   for (const s of submissions) {
+    if (!scoring.has(s.challenge_id)) continue; // RSVP y menú no puntúan
     const t = tsKey(s.created_at);
     if (t > cutoff) continue;
     const e = byGuest.get(s.guest_id);
@@ -164,13 +176,14 @@ function messageFor(stage) {
 }
 
 /**
- * input: { guests, submissions, totalChallenges, config, loaded, connection, now }
+ * input: { guests, submissions (con challenge_id), challenges (con sort_order), config, loaded, connection, now }
  * - `loaded` false = todavía no llegó la primera carga (NO es "sin participantes").
  * - `connection` solo informa; ante una caída se conserva el último estado válido
  *   (eso lo hace quien llama: nunca pasa datos vacíos por una falla de red).
  */
 export function deriveView(input) {
-  const { guests = [], submissions = [], totalChallenges = 0, config = null, loaded = true, connection = "ok" } = input;
+  const { guests = [], submissions = [], challenges = [], config = null, loaded = true, connection = "ok" } = input;
+  const totalChallenges = scoringChallenges(challenges).length;
   const now = input.now ?? Date.now();
 
   if (!loaded) {
@@ -193,7 +206,7 @@ export function deriveView(input) {
 
   const phase = competitionPhase(config, now);
   const ended = phase === "ended";
-  const ranking = buildRanking({ guests, submissions, config, now });
+  const ranking = buildRanking({ guests, submissions, challenges, config, now });
   const eligible = ranking.filter((r) => r.count > 0).slice(0, TOP_N);
 
   // Ganador = primer lugar de la clasificación definitiva, con al menos una

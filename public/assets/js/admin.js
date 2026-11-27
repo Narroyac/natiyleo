@@ -1,7 +1,7 @@
 // Pasaporte de Boda — Nati & Leo — Panel de administración
 
 import { supabase, storageUrl } from "./supabase-client.js";
-import { deriveView, buildRanking, competitionPhase } from "./podio-state.js";
+import { deriveView, buildRanking, competitionPhase, scoringChallenges } from "./podio-state.js";
 import { bindPresentationControls } from "./podio-controls.js";
 
 const ADMIN_EMAIL = "narroyac@gmail.com";
@@ -451,8 +451,8 @@ function renderRanking() {
   // más estampillas primero; a igual cantidad, gana quien obtuvo la última antes.
   const now = Date.now();
   const ended = competitionPhase(db.appConfig, now) === "ended";
-  const ranked = buildRanking({ guests: db.guests, submissions: db.submissions, config: db.appConfig, now }).filter((r) => r.count > 0);
-  const total = db.challenges.length;
+  const ranked = buildRanking({ guests: db.guests, submissions: db.submissions, challenges: db.challenges, config: db.appConfig, now }).filter((r) => r.count > 0);
+  const total = scoringChallenges(db.challenges).length;
 
   const tbody = document.getElementById("ranking-tbody");
   if (ranked.length === 0) {
@@ -595,7 +595,7 @@ function renderPresentation() {
   const view = deriveView({
     guests: db.guests,
     submissions: db.submissions,
-    totalChallenges: db.challenges.length,
+    challenges: db.challenges,
     config: db.appConfig,
     loaded: true,
   });

@@ -56,7 +56,7 @@ export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, ti
   }
 
   return {
-    /** input: { guests, submissions, totalChallenges, config, loaded, connection } */
+    /** input: { guests, submissions, challenges, config, loaded, connection } */
     update(next) {
       input = { ...next };
       rerender();

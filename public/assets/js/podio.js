@@ -23,7 +23,7 @@ const els = {
 
 let engine = null;
 let controls = null;
-let db = { guests: [], submissions: [], totalChallenges: 0, config: null };
+let db = { guests: [], submissions: [], challenges: [], config: null };
 let loaded = false;
 let connection = "connecting"; // connecting | ok | offline
 
@@ -76,12 +76,12 @@ async function fetchRows(table, columns) {
 async function fetchAll() {
   const [guests, submissions, challenges, cfg] = await Promise.all([
     fetchRows("guests", "id, first_name, invitation_label, table_number"),
-    fetchRows("submissions", "guest_id, created_at"),
-    fetchRows("challenges", "id"),
+    fetchRows("submissions", "guest_id, challenge_id, created_at"),
+    fetchRows("challenges", "id, sort_order"),
     supabase.from("app_config").select("*").single(),
   ]);
   if (cfg.error) throw cfg.error;
-  return { guests, submissions, totalChallenges: challenges.length, config: cfg.data };
+  return { guests, submissions, challenges, config: cfg.data };
 }
 
 // Se unifican las cargas: si llegan varios cambios seguidos, se hace UNA
