@@ -103,9 +103,9 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     el.dataset.rank = String(rank);
     el.style.width = `${SLOT_W}rem`;
     el.innerHTML = `
-      <div class="slot-marker" aria-hidden="true"><span>?</span></div>
+      <div class="slot-marker" aria-hidden="true"><i class="medal"></i></div>
       <i class="slot-shadow"></i>
-      <div class="plat is-slot" data-tone="empty" style="height:${PLAT_H[rank]}rem">${platLayers(rank)}</div>`;
+      <div class="plat is-slot" data-tone="${rank}" style="height:${PLAT_H[rank]}rem">${platLayers(rank)}</div>`;
     slotsEl.appendChild(el);
     slots[rank] = el;
   }

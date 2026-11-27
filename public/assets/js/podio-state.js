@@ -128,7 +128,7 @@ export function buildRanking({ guests, submissions, totalChallenges, config, now
 
 const MESSAGES = {
   boot: { title: "", sub: "" },
-  idle: { title: "¿Quién conquistará el podio?", sub: "Muy pronto comenzará nuestra aventura." },
+  idle: { title: "La competencia está por comenzar", sub: "Completa los retos y reúne tus estampillas para conquistar el podio." },
   "open-empty": {
     title: "¡Que comience la aventura!",
     sub: "Completa los retos y reúne tus estampillas para conquistar el podio.",
@@ -216,6 +216,9 @@ export function deriveView(input) {
   let stage;
   if (phase === "not-started") stage = "idle";
   else if (!ended) stage = eligible.length === 0 ? "open-empty" : eligible.length < TOP_N ? "partial" : "live";
+  // Tiempo vencido pero sin ningún participante con estampillas: no hay nada que
+  // premiar ni "terminar", se muestra la pantalla de expectativa (nunca un cierre).
+  else if (eligible.length === 0) stage = "idle";
   else if (winnerRow && presentation === "reveal") stage = "final";
   else if (winnerRow && presentation === "results") stage = "results";
   else stage = "ended";
@@ -232,7 +235,7 @@ export function deriveView(input) {
 
   let chip;
   if (stage === "final") chip = CHIP.final;
-  else if (phase === "not-started") chip = CHIP.idle;
+  else if (phase === "not-started" || stage === "idle") chip = CHIP.idle;
   else chip = CHIP[phase];
 
   return {
@@ -260,6 +263,7 @@ export function controlState(view) {
   const valid = view.validResult;
   let hint = "";
   if (!view.ended) hint = "Disponible cuando termine el tiempo.";
+  else if (view.contenders.length === 0) hint = "Aún no hay participantes con estampillas.";
   else if (view.pending) hint = "Confirmando resultados…";
   else if (!valid) hint = "Sin ganador confirmado: no hay revelación.";
   else if (view.presentation === "reveal") hint = "Ganador revelado.";

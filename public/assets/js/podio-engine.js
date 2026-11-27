@@ -20,8 +20,17 @@ export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, ti
 
   function paintTimer(now) {
     const snap = timerSnapshot(input?.config, now);
-    if (timerEl.textContent !== snap.text) timerEl.textContent = snap.text;
-    timerEl.dataset.state = snap.phase;
+    let text = snap.text;
+    let state = snap.phase;
+    // Pantalla de expectativa: no se muestra un reloj (ni 00:00:00); solo la
+    // duración de la aventura, en tono amable.
+    if (view?.stage === "idle") {
+      const mins = input?.config?.challenge_duration_minutes;
+      text = mins ? `${mins} minutos de aventura` : "";
+      state = "idle";
+    }
+    if (timerEl.textContent !== text) timerEl.textContent = text;
+    timerEl.dataset.state = state;
   }
 
   function paintChip() {
