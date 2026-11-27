@@ -65,7 +65,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
   root.innerHTML = `
     <div class="stg-bg" aria-hidden="true">
       <i class="halo halo-side halo-left"></i><i class="halo halo-side halo-right"></i>
-      <i class="halo halo-main"></i><i class="stg-vignette"></i><i class="stg-ground"></i>
+      <i class="halo halo-main"></i><i class="halo halo-pink"></i><i class="stg-vignette"></i><i class="stg-ground"></i>
     </div>
     <canvas class="fx fx-ambient" aria-hidden="true"></canvas>
     <div class="stg-scene">
@@ -78,6 +78,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
   const slotsEl = root.querySelector(".stg-slots");
   const ensLayer = root.querySelector(".stg-ens-layer");
   const haloMain = root.querySelector(".halo-main");
+  const haloPink = root.querySelector(".halo-pink");
   const confettiCanvas = root.querySelector(".fx-confetti");
   const ambient = createAmbient(root.querySelector(".fx-ambient"), { reducedMotion });
   const confetti = createConfetti(confettiCanvas, { reducedMotion });
@@ -351,6 +352,18 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
 
   function leaderPulse() {
     pulse(haloMain, [{ scale: 1 }, { scale: 1.22, offset: 0.4 }, { scale: 1 }], { duration: 1600, easing: EASE_SOFT });
+    // Destello fucsia ambiental que acompaña el cambio de liderazgo.
+    pulse(haloPink, [{ opacity: 0, scale: 0.8 }, { opacity: 0.75, scale: 1.05, offset: 0.4 }, { opacity: 0, scale: 1.25 }], {
+      duration: 1900,
+      easing: EASE_SOFT,
+    });
+  }
+
+  /** Luz fucsia que acompaña el ascenso al primer lugar (dura lo que el movimiento). */
+  function surge(ens) {
+    ens.el.classList.add("is-surging");
+    clearTimeout(ens.surgeTimer);
+    ens.surgeTimer = setTimeout(() => ens.el.classList.remove("is-surging"), 2400);
   }
 
   function setRank(ens, rank, { animate, dir }) {
@@ -514,6 +527,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       setAvatarState(ens, "fall", 2000);
     }
     if (leader) {
+      surge(ens);
       leaderPulse();
       pulse(ens.refs.platNum, [{ scale: 1 }, { scale: 1.16, offset: 0.5 }, { scale: 1 }], { duration: 1100, delay: 500, easing: EASE_SOFT });
     }

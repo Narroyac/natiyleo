@@ -8,6 +8,7 @@ const BLUE = [43, 67, 144];
 const NAVY = [13, 31, 78];
 const SILVER = [176, 186, 208];
 const WHITE = [255, 255, 255];
+const PINK = [236, 38, 129]; // --accent-pink del pasaporte (#ec2681)
 
 function fitCanvas(canvas) {
   const rect = canvas.getBoundingClientRect();
@@ -25,7 +26,7 @@ function fitCanvas(canvas) {
 
 export function createAmbient(canvas, { reducedMotion = false } = {}) {
   let ctx, w = 0, h = 0, raf = 0, last = 0, intensity = 0.4, particles = [];
-  const palette = [BLUE, SILVER, SILVER, WHITE, NAVY];
+  const palette = [BLUE, SILVER, SILVER, WHITE, NAVY, BLUE, PINK]; // el fucsia es acento (≈1 de 7)
 
   function seed() {
     particles = Array.from({ length: 34 }, () => ({
@@ -86,12 +87,13 @@ export function createAmbient(canvas, { reducedMotion = false } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Confeti de celebración (azul, blanco y plateado)
+// Confeti de celebración (azul, blanco y plateado, con acento fucsia)
 // ---------------------------------------------------------------------------
 
 export function createConfetti(canvas, { reducedMotion = false } = {}) {
   let ctx, w = 0, h = 0, raf = 0, last = 0, parts = [], looping = false, loopCarry = 0;
-  const colors = [NAVY, BLUE, [78, 102, 178], SILVER, [214, 220, 234], WHITE];
+  // Confeti: azul y blanco como base, fucsia como protagonista de la fiesta (≈1 de 3).
+  const colors = [NAVY, BLUE, [78, 102, 178], SILVER, [214, 220, 234], WHITE, PINK, PINK, PINK];
 
   function resize() {
     ({ ctx, w, h } = fitCanvas(canvas));
