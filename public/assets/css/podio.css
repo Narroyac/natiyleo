@@ -33,7 +33,7 @@ body.podio-page {
   /* Tres zonas, cada una con su propio espacio: encabezado (~15 %) · escenario · mensaje. */
   grid-template-rows: 10rem minmax(0, 1fr) 10.5rem;
   overflow: hidden;
-  background: radial-gradient(ellipse 90% 80% at 50% 55%, #f8f5ee 0%, #f5f2ec 60%, #efeadf 100%);
+  background: #f6f3ec;
   color: var(--ink);
 }
 .podio-screen.show { display: grid; }
@@ -74,7 +74,7 @@ body.podio-page {
   text-transform: uppercase;
   color: var(--ink);
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 0.15rem 0.9rem rgba(13, 31, 78, 0.1), inset 0 0 0 1px rgba(13, 31, 78, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(13, 31, 78, 0.1);
   transition: opacity 0.6s ease, background-color 0.6s ease, color 0.6s ease;
 }
 .podio-chip[data-tone="none"] { opacity: 0; }
@@ -85,7 +85,7 @@ body.podio-page {
   background: var(--silver);
   transition: background-color 0.6s ease;
 }
-.podio-chip[data-tone="live"] { color: var(--blue-deep); box-shadow: 0 0.15rem 0.9rem rgba(13, 31, 78, 0.1), inset 0 0 0 1px rgba(var(--pink-rgb), 0.38); }
+.podio-chip[data-tone="live"] { color: var(--blue-deep); box-shadow: inset 0 0 0 1px rgba(var(--pink-rgb), 0.38); }
 .podio-chip[data-tone="live"] .chip-dot {
   background: var(--pink);
   animation: chip-live 2s ease-in-out infinite;
@@ -94,8 +94,8 @@ body.podio-page {
 .podio-chip[data-tone="ended"] { background: var(--blue-deep); color: #fff; }
 .podio-chip[data-tone="ended"] .chip-dot { background: #fff; }
 @keyframes chip-live {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--pink-rgb), 0.55); }
-  50% { box-shadow: 0 0 0 0.45rem rgba(var(--pink-rgb), 0); }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.8); }
 }
 
 .podio-timer {
@@ -143,35 +143,8 @@ body.podio-page {
 .stg-scene { z-index: 2; }
 .fx-confetti { z-index: 4; }
 
-/* Iluminación ambiente: halos radiales suaves (nada de haces planos). */
-.halo, .stg-vignette, .stg-ground { position: absolute; display: block; pointer-events: none; }
-.halo { border-radius: 50%; opacity: 0; transition: opacity 1.6s ease, background 1.6s ease; }
-.halo-main {
-  left: 50%;
-  top: 50%;
-  width: 60rem;
-  height: 36rem;
-  margin: -20rem 0 0 -30rem;
-  background: radial-gradient(closest-side, rgba(86, 120, 226, 0.5), rgba(110, 140, 232, 0.14) 55%, transparent 100%);
-}
-.halo-pink {
-  left: 50%;
-  top: 40%;
-  width: 72rem;
-  height: 44rem;
-  margin: -22rem 0 0 -36rem;
-  background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.42), rgba(var(--pink-rgb), 0.12) 55%, transparent 100%);
-}
-.halo-side { top: 10%; width: 38rem; height: 38rem; background: radial-gradient(closest-side, rgba(176, 190, 226, 0.5), transparent 100%); }
-.halo-left { left: -12rem; }
-.halo-right { right: -12rem; }
-.stg-vignette {
-  position: fixed; /* cubre toda la pantalla: sin cortes en el borde del escenario */
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(13, 31, 78, 0.16) 125%);
-  opacity: 0;
-  transition: opacity 1.6s ease;
-}
+/* Sin halos ni resplandores: el fondo no cambia de color durante la competencia. */
+.stg-ground { position: absolute; display: block; pointer-events: none; }
 /* Base del escenario: solo una sombra ambiental horizontal y difusa. */
 .stg-ground {
   left: 12%;
@@ -179,36 +152,9 @@ body.podio-page {
   bottom: calc(var(--ground) - 1.5rem);
   height: 3rem;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(13, 31, 78, 0.26), rgba(13, 31, 78, 0.09) 62%, transparent 100%);
+  background: radial-gradient(closest-side, rgba(38, 34, 28, 0.22), rgba(38, 34, 28, 0.08) 62%, transparent 100%);
   filter: blur(0.5rem);
 }
-
-[data-lighting="dim"] .halo-main { opacity: 0.3; }
-[data-lighting="dim"] .halo-side { opacity: 0.3; }
-[data-lighting="dim"] .halo-pink { opacity: 0.16; }
-[data-lighting="expect"] .halo-main { opacity: 0.36; }
-[data-lighting="expect"] .halo-side { opacity: 0.36; }
-[data-lighting="expect"] .halo-pink { opacity: 0.22; }
-[data-lighting="activate"] .halo-main { opacity: 0.36; }
-[data-lighting="activate"] .halo-side { opacity: 0.36; }
-[data-lighting="activate"] .halo-pink { opacity: 0.2; }
-[data-lighting="dynamic"] .halo-main { opacity: 0.44; }
-[data-lighting="dynamic"] .halo-side { opacity: 0.45; }
-[data-lighting="dynamic"] .halo-pink { opacity: 0.14; }
-[data-lighting="pause"] .halo-main { opacity: 0.26; }
-[data-lighting="pause"] .halo-side { opacity: 0.3; }
-[data-lighting="pause"] .halo-pink { opacity: 0.1; }
-[data-lighting="dramatic"] .halo-main { opacity: 0.28; }
-[data-lighting="dramatic"] .halo-side { opacity: 0.1; }
-[data-lighting="dramatic"] .halo-pink { opacity: 0.14; }
-[data-lighting="dramatic"] .stg-vignette { opacity: 1; }
-[data-lighting="celebrate"] .halo-main {
-  opacity: 1;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(150, 175, 240, 0.42) 50%, transparent 100%);
-}
-[data-lighting="celebrate"] .halo-side { opacity: 0.85; background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.3), transparent 100%); }
-[data-lighting="celebrate"] .halo-pink { opacity: 0.62; }
-[data-lighting="celebrate"] .stg-vignette { opacity: 0.35; }
 
 /* ---------- capas de plataformas ---------- */
 .stg-slots, .stg-ens-layer { position: absolute; left: 0; right: 0; top: var(--safe-top); bottom: var(--ground); }
@@ -232,32 +178,22 @@ body.podio-page {
   justify-content: center;
   margin-bottom: 1.2rem;
 }
-/* Lugar por ocupar: medallón circular suave con halo que "respira". */
+/* Lugar por ocupar: medallón plano con aro punteado fucsio (sin sombras ni halos). */
 .medal {
   position: relative;
   display: block;
   width: 7rem;
   height: 7rem;
   border-radius: 50%;
-  /* Espera a un competidor: silueta tenue dentro de un aro punteado fucsia. */
   background:
-    radial-gradient(circle at 50% 38%, rgba(127, 147, 201, 0.55) 0 14%, transparent 15%),
-    radial-gradient(ellipse 33% 24% at 50% 84%, rgba(127, 147, 201, 0.55) 0 98%, transparent 100%),
-    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.95) 0%, rgba(228, 234, 248, 0.85) 100%);
-  border: 0.22rem dashed rgba(var(--pink-rgb), 0.55);
-  box-shadow: 0 0.6rem 1.4rem rgba(13, 31, 78, 0.12), inset 0 -0.5rem 1rem rgba(43, 67, 144, 0.08);
+    radial-gradient(circle at 50% 38%, rgba(127, 147, 201, 0.6) 0 14%, transparent 15%),
+    radial-gradient(ellipse 33% 24% at 50% 84%, rgba(127, 147, 201, 0.6) 0 98%, transparent 100%),
+    #f3f5fb;
+  border: 0.22rem dashed rgba(var(--pink-rgb), 0.6);
   animation: medal-breathe 4.8s ease-in-out infinite;
 }
-.medal::before {
-  content: "";
-  position: absolute;
-  inset: -1.6rem;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.22), rgba(110, 140, 232, 0.12) 60%, rgba(110, 140, 232, 0) 100%);
-  z-index: -1;
-}
 .slot[data-rank="1"] .medal { width: 8rem; height: 8rem; }
-/* Detalle discreto del primer lugar. */
+/* Detalle ilustrado del primer lugar: destello de cuatro puntas, plano. */
 .slot[data-rank="1"] .medal::after {
   content: "";
   position: absolute;
@@ -266,9 +202,8 @@ body.podio-page {
   width: 2.3rem;
   height: 2.3rem;
   margin-left: -1.15rem;
-  background: linear-gradient(135deg, #fff, var(--pink));
+  background: var(--pink);
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  filter: drop-shadow(0 0.1rem 0.45rem rgba(var(--pink-rgb), 0.7));
 }
 .slot:not([data-rank="1"]) .medal::after {
   content: "";
@@ -279,7 +214,7 @@ body.podio-page {
   height: 0.95rem;
   border-radius: 50%;
   background: var(--pink);
-  box-shadow: 0 0 0 0.2rem #fff, 0 0 1rem rgba(var(--pink-rgb), 0.7);
+  box-shadow: 0 0 0 0.2rem #f3f5fb;
 }
 @keyframes medal-breathe { 0%, 100% { opacity: 0.88; translate: 0 0; } 50% { opacity: 1; translate: 0 -0.45rem; } }
 .slot[data-rank="1"] .medal { animation-delay: -1.2s; }
@@ -307,18 +242,6 @@ body.podio-page {
 .ens { --cat-w: 12.8rem; }
 .ens[data-rank="1"] { --cat-w: 15rem; }
 .ens.is-hero, .ens.is-hero[data-rank="1"] { --cat-w: 19rem; }
-.ens-halo {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--cat-w) * 1.35);
-  height: calc(var(--cat-w) * 1.35);
-  margin: calc(var(--cat-w) * -0.675) 0 0 calc(var(--cat-w) * -0.675);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(110, 140, 232, 0.42), rgba(110, 140, 232, 0) 100%);
-  opacity: 0;
-  pointer-events: none;
-}
 /* El contenedor tiene la proporción del DIBUJO del gato (sin los márgenes en blanco
    del lienzo del kit, medidos: x 25–254 · y 53–242 de 280 × 260). El SVG no se
    toca: solo se posiciona para que el dibujo llene el contenedor. */
@@ -331,11 +254,21 @@ body.podio-page {
 }
 .ens[data-rank="1"] .ens-table { font-size: 3rem; }
 .avatar { position: relative; width: 100%; height: 100%; }
-.avatar-body { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 0.35rem 0.4rem rgba(13, 31, 78, 0.13)); transition: filter 0.7s ease; }
+.avatar-body { position: relative; width: 100%; height: 100%; }
 .avatar-body .nl-cat-root { position: static; }
 .avatar-body .nl-cat { position: absolute; left: -10.92%; top: -28.04%; width: 122.27%; height: 137.57%; }
-.ens.is-surging .ens-halo { background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.55), rgba(var(--pink-rgb), 0) 100%); }
-.ens.is-surging .avatar-body { filter: drop-shadow(0 0 1.1rem rgba(var(--pink-rgb), 0.6)) drop-shadow(0 0.35rem 0.4rem rgba(13, 31, 78, 0.13)); }
+/* Destellos ilustrados de cuatro puntas: formas planas, sin brillo ni sombra. */
+.spark {
+  position: absolute;
+  z-index: 3;
+  width: var(--s, 1.2rem);
+  height: var(--s, 1.2rem);
+  margin: calc(var(--s, 1.2rem) / -2) 0 0 calc(var(--s, 1.2rem) / -2);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  pointer-events: none;
+}
+.spark[data-tone="pink"] { background: var(--pink); }
+.spark[data-tone="ink"] { background: var(--blue-deep); }
 /* La corona la entrega el kit dentro de su SVG; este contenedor externo queda
    vacío para no duplicarla (punto de integración de otros accesorios). */
 .avatar-accessory:empty { display: none; }
@@ -380,18 +313,6 @@ body.podio-page {
   margin-top: 0.6rem;
 }
 .cnt-line { position: relative; display: flex; align-items: baseline; justify-content: center; gap: 0.35rem; }
-.cnt-glow {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 12rem;
-  height: 5rem;
-  margin: -2.5rem 0 0 -6rem;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.5), transparent);
-  opacity: 0;
-  pointer-events: none;
-}
 .cnt-num { font-family: var(--font-serif); font-size: 2.5rem; line-height: 1; color: var(--pink); }
 .cnt-total { font-family: var(--font-serif); font-size: 1.5rem; line-height: 1; color: var(--blue); }
 .cnt-of { margin-left: 0.2rem; font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--navy-soft); }
@@ -425,14 +346,14 @@ body.podio-page {
 .plat {
   --visible: 100%;
   --num: #fff;
-  --num-sh: 0 0.12rem 0.25rem rgba(13, 31, 78, 0.3);
+  --num-sh: 0 0.1rem 0 rgba(13, 31, 78, 0.32);
   --top: 2.2rem; /* alto de la superficie superior */
   position: relative;
   width: 100%;
   height: 13rem;
   border-radius: 1.3rem 1.3rem 0 0;
   overflow: hidden;
-  box-shadow: 0 1.1rem 1.8rem -0.9rem rgba(13, 31, 78, 0.26);
+  box-shadow: 0 1.1rem 1.8rem -0.9rem rgba(38, 34, 28, 0.26);
   transition: transform 0.4s ease;
 }
 .plat.is-slot { height: auto; }
@@ -463,7 +384,18 @@ body.podio-page {
   border-bottom: 0.14rem solid rgba(255, 255, 255, 0.28);
   transition: opacity 0.8s ease;
 }
-.plat[data-tone="1"] .plat-top { border-bottom-color: rgba(var(--pink-rgb), 0.85); box-shadow: 0 0.15rem 0.9rem rgba(var(--pink-rgb), 0.32); }
+.plat-accent {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--top) - 0.16rem);
+  height: 0.16rem;
+  background: var(--pink);
+  opacity: 0;
+  transform-origin: 50% 100%;
+  transition: opacity 0.9s ease;
+}
+.plat[data-tone="1"] .plat-accent { opacity: 0.9; }
 .plat-edge {
   position: absolute;
   left: 0;
@@ -504,7 +436,8 @@ body.podio-page {
 
 .slot .plat-layer[data-for="2"] { background: linear-gradient(180deg, #e4ebf9 0%, #bccbe9 42%, #94a8d3 100%); }
 .slot .plat-layer[data-for="3"] { background: linear-gradient(180deg, #dde6f7 0%, #b0c0e2 44%, #8aa0cd 100%); }
-.slot .plat-top { border-bottom: 0.14rem solid rgba(var(--pink-rgb), 0.5); }
+.slot .plat-accent { opacity: 0.5; }
+.slot[data-rank="1"] .plat-accent { opacity: 0.9; }
 .plat[data-tone="2"] { --num: #2c3d68; --num-sh: 0 0.06rem 0 rgba(255, 255, 255, 0.55); }
 .plat[data-tone="3"] { --num: #2f4478; --num-sh: 0 0.06rem 0 rgba(255, 255, 255, 0.45); }
 .plat[data-tone="2"] .plat-num { font-size: 4.8rem; }
@@ -515,16 +448,13 @@ body.podio-page {
 .ens.is-hero .plat { --visible: 8.5rem; }
 .plat.is-slot { --visible: 100%; }
 .plat.is-slot .plat-num { top: var(--top); bottom: 0; height: auto; }
-/* El primer lugar pesa más, incluso vacío. */
-.slot[data-rank="1"] { filter: drop-shadow(0 0 2rem rgba(63, 99, 216, 0.26)); }
 
 /* ---------- modos de composición ---------- */
-.ens.is-hero .ens-table, .ens.is-hero[data-rank="1"] .ens-table { font-size: 3rem; }
-.ens.is-hero .ens-name { font-size: 3.2rem; min-height: 3.8rem; }
+.ens.is-hero .ens-table, .ens.is-hero[data-rank="1"] .ens-table { font-size: 2.2rem; }
+.ens.is-hero .ens-name { font-size: 4rem; min-height: 4.6rem; line-height: 1.1; }
 .ens.is-hero .cnt-num { font-size: 2.8rem; }
 /* Espacio para la corona del kit (sale por encima del dibujo del gato). */
 .ens.is-hero .ens-avatar { margin-top: 3.4rem; }
-.ens.is-hero .ens-halo { background: radial-gradient(closest-side, rgba(var(--pink-rgb), 0.46), rgba(110, 140, 232, 0.22) 60%, rgba(110, 140, 232, 0) 100%); }
 .ens.is-dim .ens-info { transition: opacity 0.8s ease; }
 
 [data-mode="final"] .podio-top .podio-brand { opacity: 0.6; }
@@ -631,6 +561,6 @@ body.projection .podio-conn { opacity: 0.35; }
 /* ---------- movimiento reducido ---------- */
 @media (prefers-reduced-motion: reduce) {
   .medal, .chip-dot { animation: none !important; }
-  .halo, .stg-vignette, .plat-layer, .podio-timer, .podio-chip { transition: none !important; }
+  .plat-layer, .podio-timer, .podio-chip { transition: none !important; }
   .ens-avatar, .ens-table, .ens-name, .plat-num { transition: none !important; }
 }

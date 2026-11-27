@@ -57,15 +57,14 @@ function platLayers(rank) {
     <i class="plat-layer" data-for="1"></i>
     <i class="plat-layer" data-for="2"></i>
     <i class="plat-layer" data-for="3"></i>
-    <i class="plat-top"></i><i class="plat-edge"></i><i class="plat-sheen"></i>
+    <i class="plat-top"></i><i class="plat-edge"></i><i class="plat-accent"></i><i class="plat-sheen"></i>
     <div class="plat-num"><span class="roll"><span class="roll-i">${rank}</span></span></div>`;
 }
 
 export function createStage(root, { screenEl = null, titleEl = null, subEl = null, reducedMotion = false } = {}) {
   root.innerHTML = `
     <div class="stg-bg" aria-hidden="true">
-      <i class="halo halo-side halo-left"></i><i class="halo halo-side halo-right"></i>
-      <i class="halo halo-main"></i><i class="halo halo-pink"></i><i class="stg-vignette"></i><i class="stg-ground"></i>
+      <i class="stg-ground"></i>
     </div>
     <canvas class="fx fx-ambient" aria-hidden="true"></canvas>
     <div class="stg-scene">
@@ -77,8 +76,6 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
   const scene = root.querySelector(".stg-scene");
   const slotsEl = root.querySelector(".stg-slots");
   const ensLayer = root.querySelector(".stg-ens-layer");
-  const haloMain = root.querySelector(".halo-main");
-  const haloPink = root.querySelector(".halo-pink");
   const confettiCanvas = root.querySelector(".fx-confetti");
   const ambient = createAmbient(root.querySelector(".fx-ambient"), { reducedMotion });
   const confetti = createConfetti(confettiCanvas, { reducedMotion });
@@ -220,11 +217,11 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     el.style.width = `${SLOT_W}rem`;
     el.innerHTML = `
       <div class="ens-info">
-        <div class="ens-avatar"><i class="ens-halo" aria-hidden="true"></i></div>
+        <div class="ens-avatar"></div>
         <div class="ens-table"></div>
         <div class="ens-name" aria-label="Nombre oculto hasta la revelación"><span class="name-mask" aria-hidden="true"></span></div>
         <div class="ens-count">
-          <div class="cnt-line"><i class="cnt-glow" aria-hidden="true"></i><span class="cnt-num roll"></span><span class="cnt-total"></span><span class="cnt-of">estampillas</span></div>
+          <div class="cnt-line"><span class="cnt-num roll"></span><span class="cnt-total"></span><span class="cnt-of">estampillas</span></div>
           <div class="cnt-seg" aria-hidden="true"></div>
         </div>
       </div>
@@ -244,17 +241,16 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       leaveTimer: 0,
       avatarTimer: 0,
       refs: {
-        halo: el.querySelector(".ens-halo"),
         avatarWrap: el.querySelector(".ens-avatar"),
         table: el.querySelector(".ens-table"),
         name: el.querySelector(".ens-name"),
         mask: el.querySelector(".name-mask"),
         count: el.querySelector(".ens-count"),
-        glow: el.querySelector(".cnt-glow"),
         num: el.querySelector(".cnt-num"),
         total: el.querySelector(".cnt-total"),
         seg: el.querySelector(".cnt-seg"),
         plat: el.querySelector(".plat"),
+        accent: el.querySelector(".plat-accent"),
         platNum: el.querySelector(".plat-num .roll"),
       },
     };
@@ -347,27 +343,35 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     }
   }
 
-  function ringPulse(ens, strength = 1) {
-    pulse(ens.refs.halo, [{ opacity: 0, scale: 0.6 }, { opacity: 0.85 * strength, scale: 1, offset: 0.35 }, { opacity: 0, scale: 1.5 }], {
-      duration: 1500,
-      easing: EASE_SOFT,
-    });
+  /** Destellos ilustrados de cuatro puntas (formas planas, sin brillo ni sombra de color). */
+  function sparkle(ens, { count = 3, delay = 0 } = {}) {
+    if (reducedMotion) return;
+    const host = ens.refs.avatarWrap;
+    for (let i = 0; i < count; i++) {
+      const sp = document.createElement("i");
+      sp.className = "spark";
+      sp.dataset.tone = i % 2 ? "ink" : "pink";
+      // A los costados del gato (nunca encima del contador).
+      const side = i % 2 ? 1 : -1;
+      sp.style.left = `${50 + side * (58 + Math.random() * 22)}%`;
+      sp.style.top = `${12 + Math.random() * 66}%`;
+      sp.style.setProperty("--s", `${(1.3 + Math.random() * 1.1).toFixed(2)}rem`);
+      host.appendChild(sp);
+      const rot = (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 40);
+      sp.animate(
+        [
+          { opacity: 0, transform: "scale(.2) rotate(0deg)" },
+          { opacity: 1, transform: "scale(1) rotate(" + rot / 2 + "deg)", offset: 0.4 },
+          { opacity: 0, transform: "scale(.35) rotate(" + rot + "deg)" },
+        ],
+        { duration: 900 + Math.random() * 500, delay: delay + i * 110, easing: EASE_SOFT, fill: "backwards" },
+      ).finished.then(() => sp.remove()).catch(() => sp.remove());
+    }
   }
 
-  function leaderPulse() {
-    pulse(haloMain, [{ scale: 1 }, { scale: 1.22, offset: 0.4 }, { scale: 1 }], { duration: 1600, easing: EASE_SOFT });
-    // Destello fucsia ambiental que acompaña el cambio de liderazgo.
-    pulse(haloPink, [{ opacity: 0, scale: 0.8 }, { opacity: 0.75, scale: 1.05, offset: 0.4 }, { opacity: 0, scale: 1.25 }], {
-      duration: 1900,
-      easing: EASE_SOFT,
-    });
-  }
-
-  /** Luz fucsia que acompaña el ascenso al primer lugar (dura lo que el movimiento). */
-  function surge(ens) {
-    ens.el.classList.add("is-surging");
-    clearTimeout(ens.surgeTimer);
-    ens.surgeTimer = setTimeout(() => ens.el.classList.remove("is-surging"), 2400);
+  /** Pulso discreto del filo fucsio de la plataforma (cambio de liderazgo). */
+  function accentPulse(ens) {
+    pulse(ens.refs.accent, [{ scale: "1 1" }, { scale: "1 2.6", offset: 0.4 }, { scale: "1 1" }], { duration: 1200, easing: EASE_SOFT });
   }
 
   function setRank(ens, rank, { animate, dir }) {
@@ -400,11 +404,8 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     setProgress(ens, { animateFrom: animate && delta > 0 ? count - delta : null });
     roll(ens.refs.num, String(count), -1, animate ? 420 : 0);
     if (!animate || delta <= 0) return;
-    pulse(ens.refs.glow, [{ opacity: 0, scale: 0.6 }, { opacity: 0.9, scale: 1.2, offset: 0.4 }, { opacity: 0, scale: 1.8 }], {
-      duration: 1000,
-      easing: EASE_SOFT,
-    });
     setAvatarState(ens, "new-stamp", 1200);
+    sparkle(ens, { count: 3 });
     if (!reducedMotion) {
       const plus = document.createElement("span");
       plus.className = "cnt-plus";
@@ -519,8 +520,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
         easing: EASE_SOFT,
         fill: "backwards",
       });
-      ringPulse(ens, 1);
-      if (ens.rank === 1) leaderPulse();
+      if (ens.rank === 1) sparkle(ens, { count: 3, delay: 500 });
     });
   }
 
@@ -533,7 +533,6 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     const leader = c.rank === 1;
     setRank(ens, c.rank, { animate: true, dir: rise ? -1 : 1 });
     moveTo(ens, targetFor(ens), { duration: leader ? 1250 : 1000, lift: rise ? (leader ? 3.2 : 2 ) : -0.8 });
-    ringPulse(ens, leader ? 1.4 : 1);
     if (rise) {
       setAvatarState(ens, leader ? "lead-change" : "rise", 2000);
       pulse(ens.refs.avatarWrap, [{ translate: "0 0", scale: 1 }, { translate: "0 -1rem", scale: 1.1, offset: 0.45 }, { translate: "0 0", scale: 1 }], {
@@ -545,8 +544,8 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       setAvatarState(ens, "fall", 2000);
     }
     if (leader) {
-      surge(ens);
-      leaderPulse();
+      sparkle(ens, { count: 7, delay: 350 });
+      accentPulse(ens);
       pulse(ens.refs.platNum, [{ scale: 1 }, { scale: 1.16, offset: 0.5 }, { scale: 1 }], { duration: 1100, delay: 500, easing: EASE_SOFT });
     }
   }
@@ -632,8 +631,9 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       duration: 1500,
       easing: EASE_MOVE,
     });
-    ringPulse(ens, 1.5);
-    leaderPulse();
+    sparkle(ens, { count: 10 });
+    sparkle(ens, { count: 8, delay: 700 });
+    accentPulse(ens);
     const o = originOf(ens.refs.avatarWrap);
     confetti.burst(o.x, o.y, { count: big ? 230 : 150 });
     setTimeout(() => {
