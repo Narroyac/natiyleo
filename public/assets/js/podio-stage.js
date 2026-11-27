@@ -20,10 +20,10 @@ import { createAvatar, hashString } from "./avatar.js";
 import { createAmbient, createConfetti } from "./podio-fx.js";
 
 // Geometría en "unidades" (rem). La pantalla escala con la ventana (podio.css).
-const SLOT_W = 26;
-const SLOT_GAP = 2.4;
-const PLAT_H = { 1: 21, 2: 15.4, 3: 11 };
-const HERO_PLAT_H = 12.5; // altura visible de la plataforma en la pantalla final
+const SLOT_W = 21.5;
+const SLOT_GAP = 3;
+const PLAT_H = { 1: 13, 2: 9.6, 3: 7.4 };
+const HERO_PLAT_H = 8.5; // altura visible de la plataforma en la pantalla final
 const SLOT_COL = { 1: 1, 2: 0, 3: 2 }; // columna visual: 2º izquierda · 1º centro · 3º derecha
 
 // Curva con ligera "inercia" (sobrepasa un poco y asienta) para el movimiento.
@@ -223,7 +223,10 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
         <div class="ens-avatar"><i class="ens-halo" aria-hidden="true"></i></div>
         <div class="ens-table"></div>
         <div class="ens-name" aria-label="Nombre oculto hasta la revelación"><span class="name-mask" aria-hidden="true"></span></div>
-        <div class="ens-count"><i class="cnt-glow" aria-hidden="true"></i><span class="cnt-num roll"></span><span class="cnt-of"></span></div>
+        <div class="ens-count">
+          <div class="cnt-line"><i class="cnt-glow" aria-hidden="true"></i><span class="cnt-num roll"></span><span class="cnt-total"></span><span class="cnt-of">estampillas</span></div>
+          <div class="cnt-seg" aria-hidden="true"></div>
+        </div>
       </div>
       <div class="plat" data-tone="${c.rank}">${platLayers(c.rank)}</div>`;
     const ens = {
@@ -249,7 +252,8 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
         count: el.querySelector(".ens-count"),
         glow: el.querySelector(".cnt-glow"),
         num: el.querySelector(".cnt-num"),
-        of: el.querySelector(".cnt-of"),
+        total: el.querySelector(".cnt-total"),
+        seg: el.querySelector(".cnt-seg"),
         plat: el.querySelector(".plat"),
         platNum: el.querySelector(".plat-num .roll"),
       },
@@ -258,7 +262,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     ens.refs.mask.textContent = maskFor(c.id);
     ens.refs.table.textContent = c.table != null ? `Mesa ${c.table}` : "Sin mesa";
     roll(ens.refs.num, String(c.count));
-    ens.refs.of.textContent = `/${c.total} estampillas`;
+    ens.refs.total.textContent = `/${c.total}`;
     ens.refs.count.setAttribute("aria-label", `${c.count} de ${c.total} estampillas`);
     setProgress(ens);
     return ens;
@@ -374,18 +378,26 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     else roll(ens.refs.platNum, String(rank));
   }
 
-  /** Relleno fucsia de la píldora: estampillas / total. */
-  function setProgress(ens) {
-    ens.refs.count.style.setProperty("--p", ens.total > 0 ? String(Math.min(1, ens.count / ens.total)) : "0");
+  /** Un segmento por estampilla disponible; los obtenidos van en fucsia. */
+  function setProgress(ens, { animateFrom = null } = {}) {
+    const seg = ens.refs.seg;
+    while (seg.children.length < ens.total) seg.appendChild(document.createElement("i"));
+    while (seg.children.length > ens.total) seg.lastElementChild.remove();
+    [...seg.children].forEach((node, i) => {
+      node.classList.toggle("is-on", i < ens.count);
+      if (animateFrom !== null && i >= animateFrom && i < ens.count) {
+        pulse(node, [{ scale: "1 0.4", opacity: 0.5 }, { scale: "1.15 2.2", opacity: 1, offset: 0.5 }, { scale: "1 1", opacity: 1 }], { duration: 750, easing: EASE_SOFT });
+      }
+    });
   }
 
   function updateCount(ens, count, total, animate) {
     const delta = count - ens.count;
     ens.count = count;
     ens.total = total;
-    ens.refs.of.textContent = `/${total} estampillas`;
+    ens.refs.total.textContent = `/${total}`;
     ens.refs.count.setAttribute("aria-label", `${count} de ${total} estampillas`);
-    setProgress(ens);
+    setProgress(ens, { animateFrom: animate && delta > 0 ? count - delta : null });
     roll(ens.refs.num, String(count), -1, animate ? 420 : 0);
     if (!animate || delta <= 0) return;
     pulse(ens.refs.glow, [{ opacity: 0, scale: 0.6 }, { opacity: 0.9, scale: 1.2, offset: 0.4 }, { opacity: 0, scale: 1.8 }], {
