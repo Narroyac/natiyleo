@@ -278,7 +278,7 @@ export function controlState(view) {
   else if (!valid) hint = "Sin ganador confirmado: no hay premiación.";
   else if (running) hint = "Presentación en curso…";
   else if (seq?.done) hint = "Pantalla final. Puedes repetir la celebración.";
-  else hint = "Listo: presenta los resultados o revela directo al ganador.";
+  else hint = "Listo: presenta los resultados.";
   return {
     canResults: valid && view.presentation === "competing",
     canReveal: valid && view.presentation === "competing",
