@@ -15,7 +15,7 @@ import catKit from "./cat-avatar.js";
 // Kit definitivo de avatares (gatos). Debe quedar registrado antes de crear escenarios.
 registerAvatarKit(catKit);
 
-export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, titleEl, subEl }) {
+export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, titleEl, subEl, onView = null }) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const stage = createStage(stageEl, { screenEl, titleEl, subEl, reducedMotion });
 
@@ -49,6 +49,7 @@ export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, ti
     stage.render(view);
     paintChip();
     paintTimer(now);
+    onView?.(view); // controles y estado de la pantalla siguen también los cambios por tiempo
   }
 
   function tick() {
@@ -58,6 +59,8 @@ export function createPodio({ screenEl, stageEl, timerEl, chipEl, chipTextEl, ti
     // El tiempo puede cruzar el límite (o reanudarse) sin que llegue ningún dato
     // nuevo: se re-deriva solo cuando la fase realmente cambió.
     if (view && view.phase !== "boot" && competitionPhase(input.config, now) !== view.phase) rerender();
+    // La secuencia de premiación termina por tiempo, no por datos nuevos.
+    else if (view?.sequence && !view.sequence.done && view.sequence.endsAt != null && now >= view.sequence.endsAt) rerender();
   }
 
   return {

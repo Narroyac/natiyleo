@@ -10,8 +10,20 @@ import { controlState } from "./podio-state.js";
 
 const MIGRATION_HINT = "Falta correr el SQL 0018_podium_presentation.sql en Supabase.";
 
-export function bindPresentationControls({ supabase, getConfig, buttons, statusEl, toast, onChange }) {
+export function bindPresentationControls({ supabase, getConfig, buttons, statusEl, toast, onChange, onAction = null }) {
+  let busy = false; // una pulsación doble nunca lanza dos premiaciones
   async function write(patch, okMessage) {
+    if (busy) return false;
+    busy = true;
+    onAction?.();
+    try {
+      return await send(patch, okMessage);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function send(patch, okMessage) {
     const { error } = await supabase.from("app_config").update(patch).eq("id", true);
     if (error) {
       toast(/podium|column|schema/i.test(error.message || "") ? MIGRATION_HINT : "No se pudo guardar.", true);
@@ -22,12 +34,13 @@ export function bindPresentationControls({ supabase, getConfig, buttons, statusE
     return true;
   }
 
-  buttons.results?.addEventListener("click", () => write({ podium_stage: "results" }, "Mostrando resultados."));
-  buttons.reveal?.addEventListener("click", () => write({ podium_stage: "reveal" }, "Revelando al ganador."));
+  buttons.results?.addEventListener("click", () => !buttons.results.disabled && write({ podium_stage: "results" }, "Presentando resultados."));
+  buttons.reveal?.addEventListener("click", () => !buttons.reveal.disabled && write({ podium_stage: "reveal" }, "Revelando al ganador."));
   buttons.repeat?.addEventListener("click", () =>
+    !buttons.repeat.disabled &&
     write({ podium_celebration_nonce: (getConfig()?.podium_celebration_nonce || 0) + 1 }, "Celebración repetida."),
   );
-  buttons.reset?.addEventListener("click", () => write({ podium_stage: "competing" }, "De vuelta a la competencia."));
+  buttons.reset?.addEventListener("click", () => !buttons.reset.disabled && write({ podium_stage: "competing" }, "De vuelta a la competencia."));
 
   return {
     sync(view) {

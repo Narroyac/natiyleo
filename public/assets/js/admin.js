@@ -3,6 +3,7 @@
 import { supabase, storageUrl } from "./supabase-client.js";
 import { deriveView, buildRanking, competitionPhase, scoringChallenges } from "./podio-state.js";
 import { bindPresentationControls } from "./podio-controls.js";
+import { stageClock } from "./podio-sequence.js";
 
 const ADMIN_EMAIL = "narroyac@gmail.com";
 
@@ -591,6 +592,7 @@ const presentation = bindPresentationControls({
   },
 });
 
+let presentationTimer = 0;
 function renderPresentation() {
   const view = deriveView({
     guests: db.guests,
@@ -598,9 +600,15 @@ function renderPresentation() {
     challenges: db.challenges,
     config: db.appConfig,
     loaded: true,
+    ...stageClock(db.appConfig),
   });
   presentation.sync(view);
   renderRanking();
+  // Cuando la secuencia termina por tiempo, los botones se actualizan solos.
+  clearTimeout(presentationTimer);
+  if (view.sequence && !view.sequence.done && view.sequence.endsAt != null) {
+    presentationTimer = setTimeout(renderPresentation, Math.max(300, view.sequence.endsAt - Date.now() + 250));
+  }
 }
 
 function renderTimer() {

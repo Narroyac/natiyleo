@@ -4,6 +4,8 @@
 // dice en qué momento de la experiencia está el podio. Todo el comportamiento
 // visual (podio-stage.js) sale de acá; este archivo no decide cómo se ve nada.
 
+import { sequenceStatus } from "./podio-sequence.js";
+
 export const TOP_N = 3;
 
 // Los retos 1 (confirmar asistencia) y 2 (elegir menú) NO puntúan en la
@@ -137,7 +139,7 @@ export function buildRanking({ guests, submissions, challenges, config, now = Da
 // Vista derivada
 // ---------------------------------------------------------------------------
 
-const MESSAGES = {
+export const MESSAGES = {
   boot: { title: "", sub: "" },
   idle: { title: "La competencia está por comenzar", sub: "Completa los retos y reúne tus estampillas para conquistar el podio." },
   "open-empty": {
@@ -158,7 +160,7 @@ const LIGHTING = {
   partial: "activate",
   live: "dynamic",
   ended: "pause",
-  results: "pause",
+  presenting: "pause",
   final: "celebrate",
 };
 
@@ -172,7 +174,8 @@ const CHIP = {
 };
 
 function messageFor(stage) {
-  return MESSAGES[stage] || MESSAGES.boot;
+  // Durante la secuencia el escenario muestra «¡Llegó el momento!» hasta la gran revelación.
+  return MESSAGES[stage === "presenting" ? "ended" : stage] || MESSAGES.boot;
 }
 
 /**
@@ -195,6 +198,7 @@ export function deriveView(input) {
       winnerId: null,
       validResult: false,
       presentation: "competing",
+      sequence: null,
       nonce: 0,
       message: MESSAGES.boot,
       lighting: LIGHTING.boot,
@@ -214,6 +218,10 @@ export function deriveView(input) {
   // tiempo solo hay líderes, nunca ganadores.
   const winnerRow = ended && eligible.length > 0 ? eligible[0] : null;
   const presentation = config?.podium_stage || "competing";
+  // La premiación solo existe con un ganador y el tiempo terminado; el estado guardado se ignora antes.
+  const sequence = winnerRow
+    ? sequenceStatus({ presentation, count: eligible.length, stageAtMs: input.stageAtMs, stageKey: input.stageKey, now })
+    : null;
 
   let stage;
   if (phase === "not-started") stage = "idle";
@@ -221,8 +229,7 @@ export function deriveView(input) {
   // Tiempo vencido y ningún participante con estampillas: único caso sin ganador.
   // No hay nada que premiar, se muestra la pantalla de expectativa (nunca un cierre).
   else if (eligible.length === 0) stage = "idle";
-  else if (winnerRow && presentation === "reveal") stage = "final";
-  else if (winnerRow && presentation === "results") stage = "results";
+  else if (sequence) stage = sequence.done ? "final" : "presenting";
   else stage = "ended";
 
   const contenders = eligible.map((r, i) => ({
@@ -248,6 +255,7 @@ export function deriveView(input) {
     winnerId: winnerRow ? winnerRow.g.id : null,
     validResult: !!winnerRow,
     presentation,
+    sequence,
     nonce: config?.podium_celebration_nonce ?? 0,
     message: messageFor(stage),
     lighting: LIGHTING[stage],
@@ -257,22 +265,26 @@ export function deriveView(input) {
   };
 }
 
-/** Qué controles de premiación están disponibles (los de revelación solo con
- * un resultado final válido; nunca modifican la clasificación). */
+/** Qué controles de premiación están disponibles. Nunca modifican la clasificación.
+ * Ambos modos de iniciar la premiación son manuales, solo se ofrecen con el tiempo
+ * terminado y un ganador, y NINGUNO está disponible mientras la secuencia está en curso. */
 export function controlState(view) {
   const valid = view.validResult;
+  const seq = view.sequence;
+  const running = !!seq && !seq.done;
   let hint = "";
   if (!view.ended) hint = "Disponible cuando termine el tiempo.";
   else if (view.contenders.length === 0) hint = "Aún no hay participantes con estampillas.";
-  else if (!valid) hint = "Sin ganador confirmado: no hay revelación.";
-  else if (view.presentation === "reveal") hint = "Ganador revelado.";
-  else if (view.presentation === "results") hint = "Mostrando resultados.";
-  else hint = "Listo para presentar.";
+  else if (!valid) hint = "Sin ganador confirmado: no hay premiación.";
+  else if (running) hint = "Presentación en curso…";
+  else if (seq?.done) hint = "Pantalla final. Puedes repetir la celebración.";
+  else hint = "Listo: presenta los resultados o revela directo al ganador.";
   return {
     canResults: valid && view.presentation === "competing",
-    canReveal: valid && view.presentation !== "reveal",
-    canRepeat: valid && view.presentation === "reveal",
-    canReset: view.presentation !== "competing",
+    canReveal: valid && view.presentation === "competing",
+    canRepeat: valid && !!seq?.done,
+    canReset: view.presentation !== "competing" && !running,
+    running,
     hint,
   };
 }

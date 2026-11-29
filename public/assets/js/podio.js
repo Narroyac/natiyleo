@@ -6,6 +6,7 @@
 import { supabase } from "./supabase-client.js";
 import { createPodio } from "./podio-engine.js";
 import { bindPresentationControls } from "./podio-controls.js";
+import { stageClock } from "./podio-sequence.js";
 
 const ADMIN_EMAIL = "narroyac@gmail.com";
 const PAGE = 1000; // límite de filas por consulta de Supabase
@@ -26,6 +27,9 @@ let controls = null;
 let db = { guests: [], submissions: [], challenges: [], config: null };
 let loaded = false;
 let connection = "connecting"; // connecting | ok | offline
+let serverOffset = 0; // reloj del servidor − reloj local (sincroniza la premiación entre pantallas)
+let lastStage = null;
+let observedAt = null; // respaldo si falta podium_stage_at (migración 0021): cuándo se VIO el cambio
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -33,6 +37,8 @@ let connection = "connecting"; // connecting | ok | offline
 
 let toastTimer = 0;
 function toast(message, isError = false) {
+  // En modo proyección no se muestran avisos de éxito encima de la escena (los errores sí).
+  if (!isError && document.body.classList.contains("projection")) return;
   const el = $("toast");
   el.textContent = message;
   el.classList.toggle("error", isError);
@@ -118,11 +124,41 @@ function scheduleRefresh() {
   debounce = setTimeout(refresh, 150);
 }
 
+/** Hora de inicio de la presentación en el reloj local (la fija el servidor, ver 0021). */
+function currentClock() {
+  const stage = db.config?.podium_stage || "competing";
+  if (loaded) {
+    if (lastStage === null) lastStage = stage; // primera carga: no se vio ningún cambio, nada se repite
+    else if (stage !== lastStage) {
+      observedAt = stage === "competing" ? null : Date.now();
+      lastStage = stage;
+    }
+  }
+  return stageClock(db.config, { offsetMs: serverOffset, observedAt });
+}
+
 function render() {
-  const view = engine.update({ ...db, loaded, connection });
-  controls.sync(view);
+  engine.update({ ...db, loaded, connection, ...currentClock() });
   const conn = $("podio-conn");
   conn.textContent = connection === "ok" ? "" : connection === "offline" ? "Reconectando…" : "Conectando…";
+}
+
+/** Se ejecuta tras cada cambio de la vista (datos o tiempo). */
+function onView(view) {
+  controls?.sync(view);
+  // Durante la secuencia los controles desaparecen por completo.
+  document.body.classList.toggle("sequence-running", !!view.sequence && !view.sequence.done);
+}
+
+async function syncServerClock() {
+  try {
+    const t0 = Date.now();
+    const { data, error } = await supabase.rpc("podium_server_time");
+    const t1 = Date.now();
+    if (!error && data) serverOffset = Date.parse(data) - (t0 + t1) / 2;
+  } catch {
+    /* sin la migración 0021 se usa el reloj local */
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +235,25 @@ function initProjection() {
 }
 
 // ---------------------------------------------------------------------------
+// Controles: ocultos por defecto, aparecen con el puntero (también en pantalla completa)
+// ---------------------------------------------------------------------------
+
+function initDock() {
+  const dock = $("podio-dock");
+  dock.addEventListener("pointerleave", () => dock.classList.remove("is-dismissed"));
+  // En proyección el cursor se esconde tras unos segundos quieto; al moverlo reaparece
+  // (así se puede llegar al círculo de la esquina sin dejar el puntero sobre la escena).
+  let timer = 0;
+  const wake = () => {
+    document.body.classList.remove("cursor-idle");
+    clearTimeout(timer);
+    timer = setTimeout(() => document.body.classList.add("cursor-idle"), 2500);
+  };
+  document.addEventListener("pointermove", wake);
+  wake();
+}
+
+// ---------------------------------------------------------------------------
 // boot
 // ---------------------------------------------------------------------------
 
@@ -213,6 +268,7 @@ async function boot() {
     chipTextEl: $("podio-chip-text"),
     titleEl: $("msg-title"),
     subEl: $("msg-sub"),
+    onView,
   });
   controls = bindPresentationControls({
     supabase,
@@ -221,8 +277,13 @@ async function boot() {
     statusEl: $("dock-status"),
     toast,
     onChange: refresh,
+    // Tras una acción, los controles se ocultan hasta que el puntero salga y vuelva a entrar.
+    onAction: () => $("podio-dock").classList.add("is-dismissed"),
   });
   initProjection();
+  initDock();
+  await syncServerClock();
+  setInterval(syncServerClock, 5 * 60000);
   render(); // primer pintado: escenario en estado "boot" (sin mensajes ni datos)
   await refresh();
   subscribeRealtime();

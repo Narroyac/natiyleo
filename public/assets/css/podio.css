@@ -114,7 +114,7 @@ body.podio-page {
 .podio-timer[data-state="paused"] { opacity: 0.55; }
 /* Ya terminó: el reloj cede el protagonismo al podio. */
 .podio-timer[data-state="ended"] { opacity: 0.2; transform: scale(0.82); }
-.podio-screen[data-stage="results"] .podio-timer,
+.podio-screen[data-stage="presenting"] .podio-timer,
 .podio-screen[data-stage="final"] .podio-timer { opacity: 0; transform: scale(0.7); }
 
 .podio-admin-links { justify-self: end; opacity: 0.4; transition: opacity 0.3s ease; }
@@ -498,14 +498,15 @@ body.podio-page {
 /* ---------- controles discretos ---------- */
 .podio-dock {
   position: fixed;
-  right: 1.2rem;
-  bottom: 1rem;
+  right: 0.2rem;
+  bottom: 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.5rem;
   max-width: 62rem;
+  padding: 1rem; /* zona de hover más amplia que el círculo */
 }
 /* Colapsado: solo un punto casi invisible; los controles aparecen al acercarse. */
 .podio-dock::after {
@@ -531,7 +532,8 @@ body.podio-page {
   color: var(--navy-soft);
   background: rgba(255, 255, 255, 0.75);
 }
-.dock-row { flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+/* En columna sobre la esquina: no invade el mensaje central cuando se despliega. */
+.dock-row { flex-direction: column; align-items: flex-end; gap: 0.4rem; }
 .dock-row button {
   padding: 0.6rem 1.1rem;
   border-radius: 999px;
@@ -546,10 +548,16 @@ body.podio-page {
 .dock-row button:disabled { opacity: 0.4; cursor: default; }
 
 /* Modo proyección: solo queda el podio. */
-body.projection .podio-dock,
-body.projection .podio-admin-links,
-:fullscreen .podio-dock { display: none; }
-body.projection { cursor: none; }
+/* Los controles NO se ocultan en proyección ni en pantalla completa: siguen siendo un círculo
+   casi invisible en la esquina que se despliega con el puntero. Solo se retiran mientras dura
+   la secuencia de premiación y justo después de pulsar una acción. */
+body.projection .podio-admin-links { display: none; }
+body.projection .podio-dock::after { opacity: 0.14; }
+body.projection.cursor-idle { cursor: none; }
+body.sequence-running .podio-dock { display: none; }
+.podio-dock.is-dismissed .dock-row,
+.podio-dock.is-dismissed .dock-status { display: none !important; }
+.podio-dock.is-dismissed::after { opacity: 0.14; }
 
 /* ---------- conexión ---------- */
 .podio-conn {

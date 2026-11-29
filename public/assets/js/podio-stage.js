@@ -17,6 +17,8 @@
 //    iluminación ambiental · celebración final.
 
 import { createAvatar, hashString } from "./avatar.js";
+import { SEQUENCE } from "./podio-sequence.js";
+import { MESSAGES } from "./podio-state.js";
 import { createAmbient, createConfetti } from "./podio-fx.js";
 
 // Geometría en "unidades" (rem). La pantalla escala con la ventana (podio.css).
@@ -87,6 +89,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     token: 0,
     timers: [],
     revealPlaying: false,
+    seqKey: null, // presentación en curso o ya mostrada (evita reiniciarla con cada actualización de datos)
     nonce: null,
     lighting: null,
     msgKey: null,
@@ -510,15 +513,20 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
   }
 
   function syncNames(view, instant) {
+    const active = !!view.sequence;
+    // Con la secuencia terminada (según el escenario o según el estado) el ganador queda a la vista.
+    const finished = view.stage === "final" || (active && state.seqKey === view.sequence.key && !state.revealPlaying);
     for (const c of view.contenders) {
       const ens = state.ens.get(c.id);
       if (!ens || ens.leaving) continue;
       ens.name = c.name;
-      const should =
-        (view.stage === "results" && c.rank !== 1 && !c.isWinner) ||
-        (view.stage === "final" && c.isWinner && !state.revealPlaying);
-      if (should && !ens.nameRevealed) showName(ens, { instant, duration: 1100 });
-      else if (!should && ens.nameRevealed && !state.revealPlaying) hideName(ens);
+      // Fuera de la premiación todo vuelve a estar oculto. Durante ella, los nombres de los puestos
+      // secundarios los muestra la propia secuencia (y se conservan hasta que se vuelva a competir).
+      if (!active) {
+        if (ens.nameRevealed && !state.revealPlaying) hideName(ens);
+      } else if (c.isWinner && finished && !ens.nameRevealed) {
+        showName(ens, { instant, duration: SEQUENCE.nameFade });
+      }
     }
   }
 
@@ -678,36 +686,77 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
     state.revealPlaying = false;
   }
 
-  function startReveal(ens) {
-    const token = ++state.token;
-    state.revealPlaying = true;
-    const at = (ms, fn) => state.timers.push(setTimeout(() => token === state.token && fn(), ms));
-    // A — concentración del escenario
-    at(0, () => {
-      setLighting("dramatic");
-      setMode("reveal-a", { duration: 1300 });
-      setMessage({ title: "¡Llegó el momento!", sub: "" });
-    });
-    // B — ascenso del ganador
-    at(1500, () => {
-      armName(ens); // el nombre real queda (aún desenfocado) donde se va a revelar
-      setMode("reveal-b", { duration: 1500 });
-    });
-    // C — revelación
-    at(3300, () => {
-      setMode("reveal-c", { duration: 1200 });
-      showName(ens, { duration: 1900 });
+  const ensByRank = (rank) => [...state.ens.values()].find((e) => !e.leaving && e.rank === rank);
+
+  /** Un puesto secundario (3.º / 2.º): su nombre se enfoca; sin corona ni confeti. */
+  function revealSecondary(ens, instant) {
+    if (!ens) return;
+    showName(ens, { instant, duration: SEQUENCE.nameFade });
+    if (!instant) pulse(ens.refs.avatarWrap, [{ translate: "0 0" }, { translate: "0 -0.8rem", offset: 0.45 }, { translate: "0 0" }], { duration: 900, easing: EASE_MOVE });
+  }
+
+  // Cada fase recibe `instant` (true = aplicar directamente su estado final, para retomar una
+  // secuencia en curso tras una recarga sin repetir animaciones ni adelantar nada).
+  const PHASES = {
+    intro(instant) {
+      if (instant) return;
+      state.ens.forEach((e) => pulse(e.refs.platNum, [{ scale: 1 }, { scale: 1.08, offset: 0.5 }, { scale: 1 }], { duration: 900, easing: EASE_SOFT }));
+    },
+    third: (instant) => revealSecondary(ensByRank(3), instant),
+    second: (instant) => revealSecondary(ensByRank(2), instant),
+    concentrate(instant) {
+      const w = winnerEns();
+      setMode("reveal-a", { instant, duration: 1300 });
+      const grow = () => {
+        if (w) armName(w); // el nombre real queda (aún desenfocado) donde se va a revelar
+        setMode("reveal-b", { instant, duration: 1500 });
+      };
+      if (instant) grow();
+      else state.timers.push(setTimeout(grow, SEQUENCE.concentrateSplit));
+    },
+    reveal(instant) {
+      const w = winnerEns();
+      if (!w) return;
+      setMode("reveal-c", { instant, duration: 1200 });
+      showName(w, { instant, duration: SEQUENCE.revealFade });
       setMessage({ title: "¡Tenemos ganador!", sub: "" });
-      celebrate(ens);
-    });
-    // → pantalla final dedicada al ganador
-    at(8200, () => {
-      state.revealPlaying = false;
-      setLighting("celebrate");
-      setMode("final", { duration: 1700 });
-      setMessage(state.view.message);
-      confetti.loop(true);
-    });
+      if (instant) w.avatar.setState("celebrate");
+      else celebrate(w);
+    },
+  };
+
+  /** Pantalla final dedicada al ganador (no vuelve sola al podio). */
+  function enterFinal({ instant }) {
+    state.revealPlaying = false;
+    setLighting("celebrate");
+    setMode("final", { instant, duration: 1700 });
+    const w = winnerEns();
+    if (w) {
+      showName(w, { instant });
+      if (instant) w.avatar.setState("celebrate"); // recarga en la pantalla final: el ganador sigue celebrando
+    }
+    setMessage(MESSAGES.final);
+    confetti.loop(true);
+  }
+
+  /**
+   * Ejecuta el plan de la secuencia UNA sola vez (la clave la protege de reinicios). Si se
+   * llega a mitad de camino (recarga), las fases ya cumplidas se aplican de golpe y se
+   * continúa desde la fase en curso.
+   */
+  function runSequence(seq) {
+    cancelReveal();
+    const token = state.token;
+    state.revealPlaying = true;
+    setLighting("dramatic");
+    setMessage(MESSAGES.ended); // «¡Llegó el momento!» hasta la gran revelación
+    const schedule = (ms, fn) => state.timers.push(setTimeout(() => token === state.token && fn(), Math.max(0, ms)));
+    for (const step of seq.plan.steps) {
+      const end = step.at + step.duration;
+      if (end <= seq.elapsed) PHASES[step.name](true);
+      else schedule(step.at - seq.elapsed, () => PHASES[step.name](false));
+    }
+    schedule(seq.plan.total - seq.elapsed, () => enterFinal({ instant: false }));
   }
 
   // ---------------------------------------------------------------------
@@ -726,21 +775,21 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
 
     reconcile(view, first);
 
-    if (view.stage === "final") {
-      if (state.mode !== "final" && !state.revealPlaying) {
-        const w = winnerEns();
-        if (!first && prevStage && prevStage !== "final" && w) startReveal(w);
-        else {
-          setLighting("celebrate");
-          setMode("final", { instant: true });
-          if (w) {
-            showName(w, { instant: true });
-            w.avatar.setState("celebrate"); // recarga en la pantalla final: el ganador sigue celebrando
-          }
-          confetti.loop(true);
+    const seq = view.sequence;
+    if (seq) {
+      if (seq.key !== state.seqKey) {
+        // Presentación nueva (o recién vista tras una recarga): se inicia una sola vez.
+        state.seqKey = seq.key;
+        if (seq.done) {
+          cancelReveal();
+          enterFinal({ instant: true });
+        } else {
+          runSequence(seq);
         }
       }
-    } else if (state.revealPlaying || state.mode !== "normal") {
+    } else if (state.seqKey !== null || state.revealPlaying || state.mode !== "normal") {
+      // Se volvió a la competencia: todo regresa al podio normal y a los nombres ocultos.
+      state.seqKey = null;
       cancelReveal();
       confetti.loop(false);
       confetti.clear();
@@ -751,7 +800,7 @@ export function createStage(root, { screenEl = null, titleEl = null, subEl = nul
       });
     }
 
-    if (!state.revealPlaying) {
+    if (!seq) {
       setLighting(view.lighting);
       setMessage(view.message);
     }
